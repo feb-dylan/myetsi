@@ -1,0 +1,74 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+coverage/
+*.tsbuildinfo
+.eslintcache
+
+# Supabase CLI local state (if used later)
+supabase/.temp/
+supabase/.branches/
+
+# AI model weights and caches (download, never commit)
+# Anchored so backend/app/models/ (SQLAlchemy models) is NOT ignored.
+/models/
+/backend/models/
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.gguf
+.cache/
+
+# Audio and uploads (raw voice is never stored by default)
+uploads/
+tmp/
+*.wav
+*.webm
+*.ogg
+*.mp3
+*.m4a
+*.mp4
+*.flac
+# Exception: small synthetic or consented test clips only, never real student voices.
+!backend/tests/fixtures/**
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+npm-debug.log*

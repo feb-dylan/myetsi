@@ -1,0 +1,89 @@
+# CLAUDE.md — MyETSI
+
+Burmese AI-powered accessible education platform for blind and visually impaired students.
+Source of truth: [implementation.md](implementation.md). If this file and the plan disagree, ask the user.
+
+## Mission
+Let a blind Burmese-speaking student speak a question and hear a Burmese answer, independently.
+**Build accessibility first. Build intelligence second. Expand educational capabilities third.**
+
+## Stack
+- Frontend: React + Vite + TypeScript, Tailwind, React Router, react-i18next, MediaRecorder / Web Audio, WebSocket
+- Backend: Python + FastAPI, Pydantic, SQLAlchemy, Alembic, pytest
+- Data: Supabase (PostgreSQL + pgvector + Auth + Storage)
+- AI: pretrained open-source models only (ASR: freococo Myanmar ASR / Whisper; TTS: MyanmarTTS; LLM: Qwen / Llama / Gemma, to be evaluated)
+- Hosting (Phase 9): Cloudflare Pages (frontend), Render Free (backend), Supabase Free
+
+## Repo layout
+Monorepo, own git repo in this folder (not the home-folder repo).
+```
+myetsi/
+  CLAUDE.md
+  implementation.md
+  frontend/   # see plan section 3.3
+  backend/    # see plan section 3.2
+```
+
+## Commands (fill in as Phase 1 creates them)
+- Frontend (in `frontend/`): `npm install`, `npm run dev`, `npm run build`, `npm run lint`, `npm test`
+- Backend (in `backend/`): `python -m venv .venv`, `.venv\Scripts\activate`, `pip install -r requirements-dev.txt` (runtime deps only: `requirements.txt`), `uvicorn app.main:app --reload`, `pytest`, `ruff check .`, `ruff format .`
+- Windows host: PowerShell is primary; use `;` not `&&` there.
+
+## Workflow rules (from plan section 9)
+1. Implement **one phase at a time**. Never skip acceptance criteria. Do not start the next phase until the current one is tested and the user approves.
+2. Before implementing a phase, explain its tasks, dependencies, expected files and acceptance criteria, and wait for approval.
+3. **Ask before making decisions** (libraries, models, schema, structure). Give a recommendation and the reason.
+4. Small tasks, always a working app. Never generate the whole project at once.
+5. Include error handling and tests with each task.
+6. Update docs when an implementation decision changes.
+7. Only commit when the user asks.
+
+## Technical rules
+- **Free/open-source first.** Do not introduce paid APIs without presenting alternatives and getting approval.
+- **No model training** at this stage. Pretrained models only.
+- **Modular AI services**: `SpeechToTextService`, `TextToSpeechService`, `AITutorService`, `TextbookRetrievalService`. Callers depend on the interface, never a specific model, so models are swappable.
+- **Do not invent model capabilities.** Do not assume streaming, speed, or Burmese quality without verifying or benchmarking. Start with push-to-talk and recorded-audio transcription.
+- Design for **CPU and memory limits** (free tier). Prefer small models.
+- UUID primary keys, foreign keys, indexes, Row Level Security on student data.
+- Never expose private API keys in frontend code. Secrets live in `.env` only; keep `.env.example` current.
+
+## Accessibility (non-negotiable, applies to every phase)
+- Semantic HTML first; ARIA only where needed; every control has an accessible name.
+- Full keyboard operation, visible focus, large touch targets, no mouse-only interaction.
+- Status changes (recording, processing, playing, errors) are announced via live regions.
+- Test every feature from a blind student's perspective (keyboard + screen reader), not just visually.
+- Works on Android and desktop browsers; microphone permission requested only when needed, with clear denial/unsupported handling.
+
+## Language
+- UI strings and screen-reader announcements are **Burmese**, via react-i18next from day one. English kept as a dev/test locale. No hard-coded user-facing strings in components.
+- Burmese text is Myanmar Unicode. Never use Zawgyi. Normalize text where needed.
+- Verify NVDA / TalkBack Burmese behavior in Phase 8.
+
+## Privacy
+- Do not store raw voice recordings by default; process audio temporarily and discard it.
+- Treat student data as sensitive. Validate all input, add rate limiting, enforce authorization.
+- Do not sacrifice privacy, accessibility, or educational accuracy to save cost.
+
+## AI tutor honesty
+- Never claim to have consulted a textbook when no source was retrieved.
+- Say when an answer is not verified against a textbook; admit when it does not know.
+- Cite textbook title, chapter and page when retrieved from RAG. Never invent references.
+
+## Code style
+- TypeScript strict mode. ESLint (including `eslint-plugin-jsx-a11y`) + Prettier.
+- Python: type hints, Pydantic schemas at API boundaries, ruff for lint and format, pytest tests under `backend/tests/`.
+- Keep the structure from plan sections 3.2 / 3.3; keep architecture consistent as it grows.
+
+## Decisions log
+- Monorepo, own git repo in `myetsi/`.
+- UI in Burmese via react-i18next from day one; English as dev/test locale.
+- Tooling: npm, pip + venv, ruff, pytest, ESLint (jsx-a11y) + Prettier; Vitest + React Testing Library.
+- Audio upload limit: 60 s / 10 MB; accepted: webm, ogg, mp4/m4a, wav. Size and type enforced server-side in Phase 1. Duration is enforced client-side (auto-stop at 60 s) until Phase 2 adds audio decoding.
+- Recording start/stop gives Web Audio earcons plus live-region announcements.
+- Phone testing: Vite dev HTTPS with `@vitejs/plugin-basic-ssl` (mic needs a secure context).
+- Pace: build one task at a time, run its tests, and wait for the user's OK before the next.
+- Phase 1 scope: no database, auth, WebSocket or AI models.
+
+## Phase status
+See the plan, section 5. Current phase: **pre-Phase 1 (setup, awaiting approval to start Phase 1)**.
+MVP target: end of Phase 5 (speak a Burmese question, hear a Burmese answer).
