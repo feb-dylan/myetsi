@@ -32,11 +32,60 @@
   },
   "learning": {
     "intro": "On this page you can ask your question by voice.",
-    "controlsTitle": "Voice controls",
-    "controlsComing": "Recording buttons will be added in the next step."
+    "controlsTitle": "Voice controls"
   },
   "notFound": {
     "title": "Page not found",
     "backHome": "Back to the home page"
+  },
+  "voice": {
+    "record": "Record",
+    "stop": "Stop recording",
+    "play": "Play recording",
+    "pause": "Pause",
+    "replay": "Play from start",
+    "send": "Send",
+    "sending": "Sending…",
+    "recordingGroup": "Your recording",
+    "status": {
+      "idle": "Ready to record. Press the Record button.",
+      "requesting": "Asking for microphone permission…",
+      "recording": "Recording. When you finish speaking, press Stop.",
+      "timeWarning": "Only {{seconds}} seconds left.",
+      "recorded": "Recording finished, {{seconds}} seconds long. You can play it back or send it.",
+      "limitReached": "The {{seconds}}-second limit was reached, so recording stopped. You can play it back or send it.",
+      "playing": "Playing.",
+      "paused": "Paused.",
+      "ended": "Playback finished.",
+      "sending": "Sending your recording…",
+      "sent": "Your recording was sent to the server."
+    },
+    "errors": {
+      "permission_denied": "Microphone access is blocked. Allow it in your browser settings and try again.",
+      "no_microphone": "No microphone found. Connect one and try again.",
+      "mic_busy": "Another app is using the microphone. Close it and try again.",
+      "unsupported": "This browser cannot record audio. Please use a recent Chrome or Firefox.",
+      "insecure_context": "The microphone needs a secure (HTTPS) connection.",
+      "recording_failed": "Something went wrong while recording. Please try again.",
+      "playback_failed": "The recording could not be played. Try recording again."
+    },
+    "uploadErrors": {
+      "too_large": "The recording is too large. Please record a shorter question.",
+      "unsupported_type": "This audio type is not accepted.",
+      "content_mismatch": "This audio type is not accepted.",
+      "empty": "The recording is empty. Please record again.",
+      "network": "Cannot reach the server. Check your internet connection and try again.",
+      "timeout": "The server took too long to respond. Please try again.",
+      "server": "The server had a problem. Please try again in a moment."
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "intro": "These work from anywhere on this page.",
+    "record": "Record or stop",
+    "play": "Play or pause the recording",
+    "replay": "Play from start",
+    "send": "Send",
+    "stop": "Stop recording or playback"
   }
 }

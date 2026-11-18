@@ -88,10 +88,14 @@ myetsi/
 - Home "audio introduction": plain Burmese text read by the student's own screen reader. Nothing auto-plays. Phase 4 adds a "Listen" button with pre-generated MyanmarTTS audio. (Browser speechSynthesis rejected: Burmese voices are rarely installed.)
 - Routes: `/` Home, `/learn` voice session, `*` not found. Pages live in `frontend/src/pages/<Name>/<Name>Page.tsx`.
 - Recording start/stop gives Web Audio earcons plus live-region announcements.
+- Record control: **one toggle button** (Record ↔ Stop). Focus never moves. State is shown on screen and announced. Play/Replay/Send appear in a `<fieldset>` after recording.
+- Keyboard shortcuts on the Learning page: **Alt+Shift+R** record/stop, **Alt+Shift+P** play/pause, **Alt+Shift+A** play from start, **Alt+Shift+S** send, **Escape** stop recording or playback. Chosen because single-letter keys clash with NVDA/TalkBack quick navigation (WCAG 2.1.4). Shortcuts match `event.code` so they work with a Myanmar keyboard layout, and buttons expose `aria-keyshortcuts`. Defined in `frontend/src/accessibility/keyboard.ts`.
+- A "10 seconds left" announcement plays during recording; the on-screen timer is `aria-hidden`.
+- Hooks report events via callbacks (`onStart`, `onStop`, `onError`, ...) instead of components watching state in effects (oxlint `react/set-state-in-effect`).
 - Phone testing: Vite dev HTTPS with `@vitejs/plugin-basic-ssl` (mic needs a secure context).
 - Pace: build one task at a time, run its tests, and wait for the user's OK before the next.
 - Phase 1 scope: no database, auth, WebSocket or AI models.
 
 ## Phase status
-See the plan, section 5. Current phase: **pre-Phase 1 (setup, awaiting approval to start Phase 1)**.
+See the plan, section 5. Current phase: **Phase 1 implemented (Tasks 1–8). All automated checks pass. Awaiting the user's manual acceptance (NVDA, Android phone) before Phase 2.**
 MVP target: end of Phase 5 (speak a Burmese question, hear a Burmese answer).

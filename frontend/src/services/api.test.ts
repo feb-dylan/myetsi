@@ -1,0 +1,65 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { ApiError, uploadAudio } from './api'
+
+const blob = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], {
+  type: 'audio/webm;codecs=opus',
+})
+
+function jsonResponse(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('uploadAudio', () => {
+  it('POSTs the raw blob with its content type and returns the result', async () => {
+    const result = { status: 'received', format: 'webm', content_type: 'audio/webm', size_bytes: 4 }
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(200, result)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(uploadAudio(blob)).resolves.toEqual(result)
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/speech/upload')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe(blob)
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('audio/webm;codecs=opus')
+  })
+
+  it.each(['too_large', 'empty', 'unsupported_type', 'content_mismatch'])(
+    'maps backend error code %s',
+    async (code) => {
+      vi.stubGlobal('fetch', () => Promise.resolve(jsonResponse(400, { detail: { code } })))
+      await expect(uploadAudio(blob)).rejects.toMatchObject({ name: 'ApiError', code })
+    },
+  )
+
+  it('maps unknown or non-JSON errors to "server"', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('<h1>502</h1>', { status: 502 })))
+    await expect(uploadAudio(blob)).rejects.toMatchObject({ code: 'server' })
+  })
+
+  it('maps fetch failures to "network"', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+    const error = await uploadAudio(blob).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).code).toBe('network')
+  })
+
+  it('maps a timeout to "timeout"', async () => {
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')))
+        }),
+    )
+    await expect(uploadAudio(blob, { timeoutMs: 10 })).rejects.toMatchObject({ code: 'timeout' })
+  })
+})
