@@ -6,10 +6,34 @@
   "a11y": {
     "skipToContent": "Skip to main content"
   },
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "learning": "Learn by voice"
+  },
   "pages": {
     "home": {
       "title": "Home"
+    },
+    "learning": {
+      "title": "Voice learning"
     }
+  },
+  "home": {
+    "intro": "MyETSI is an educational website for blind and visually impaired students: ask a question by voice and listen to the answer.",
+    "howTitle": "How it works",
+    "steps": {
+      "step1": "Press the Record button.",
+      "step2": "Say your question in Burmese.",
+      "step3": "When you finish, press the Stop button.",
+      "step4": "Listen to the answer. You can play it again if you want."
+    },
+    "start": "Start learning"
+  },
+  "learning": {
+    "intro": "On this page you can ask your question by voice.",
+    "controlsTitle": "Voice controls",
+    "controlsComing": "Recording buttons will be added in the next step."
   },
   "notFound": {
     "title": "Page not found",

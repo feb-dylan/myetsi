@@ -1,10 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet, useLocation } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 
 import { LiveAnnouncer } from '../../accessibility/LiveAnnouncer'
 
 export const MAIN_CONTENT_ID = 'main-content'
+
+const NAV_ITEMS = [
+  { to: '/', key: 'nav.home' },
+  { to: '/learn', key: 'nav.learning' },
+] as const
 
 /** Moves focus to the new page's <h1> after client-side navigation (not on first load). */
 function useFocusOnRouteChange(mainRef: React.RefObject<HTMLElement | null>) {
@@ -35,10 +40,24 @@ export function Layout() {
       </a>
 
       <header className="border-b-2 border-gray-200">
-        <div className="mx-auto max-w-2xl px-6 py-3">
-          <Link to="/" className="touch-target inline-flex items-center text-xl font-bold">
-            {t('app.name')}
-          </Link>
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-6 py-3">
+          <span className="text-xl font-bold">{t('app.name')}</span>
+          <nav aria-label={t('nav.label')}>
+            <ul className="flex flex-wrap gap-2">
+              {NAV_ITEMS.map(({ to, key }) => (
+                <li key={to}>
+                  {/* NavLink sets aria-current="page" on the active link automatically. */}
+                  <NavLink
+                    to={to}
+                    end
+                    className="touch-target inline-flex items-center rounded px-3 text-lg underline-offset-4 hover:underline aria-[current=page]:font-bold aria-[current=page]:underline"
+                  >
+                    {t(key)}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </header>
 

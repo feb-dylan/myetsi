@@ -85,6 +85,8 @@ myetsi/
 - i18n: locales in `frontend/src/i18n/locales/{my,en}.json`; default and fallback `my`; `<html lang>` follows the active language. **Burmese strings need native-speaker review.**
 - Audio upload limit: 60 s / 10 MB; accepted: webm, ogg, mp4/m4a, wav. Size and type enforced server-side in Phase 1. Duration is enforced client-side (auto-stop at 60 s) until Phase 2 adds audio decoding.
 - Audio is uploaded as a **raw request body** (`Content-Type: audio/webm` etc.), not multipart, so it stays in memory and is never spooled to disk. The size cap is enforced while streaming. Declared type must match the file's magic bytes. Errors return `{"detail": {"code", "message"}}`; the frontend maps `code` to a Burmese message.
+- Home "audio introduction": plain Burmese text read by the student's own screen reader. Nothing auto-plays. Phase 4 adds a "Listen" button with pre-generated MyanmarTTS audio. (Browser speechSynthesis rejected: Burmese voices are rarely installed.)
+- Routes: `/` Home, `/learn` voice session, `*` not found. Pages live in `frontend/src/pages/<Name>/<Name>Page.tsx`.
 - Recording start/stop gives Web Audio earcons plus live-region announcements.
 - Phone testing: Vite dev HTTPS with `@vitejs/plugin-basic-ssl` (mic needs a secure context).
 - Pace: build one task at a time, run its tests, and wait for the user's OK before the next.
