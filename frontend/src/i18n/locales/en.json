@@ -3,6 +3,14 @@
     "name": "MyETSI",
     "tagline": "An AI tutor you can learn with by voice"
   },
+  "a11y": {
+    "skipToContent": "Skip to main content"
+  },
+  "pages": {
+    "home": {
+      "title": "Home"
+    }
+  },
   "notFound": {
     "title": "Page not found",
     "backHome": "Back to the home page"

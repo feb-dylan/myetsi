@@ -4,6 +4,12 @@
   --font-sans: 'Noto Sans Myanmar', ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Minimum 48px touch target (3rem = 54px at our 18px base). Use on every control. */
+@utility touch-target {
+  min-height: 3rem;
+  min-width: 3rem;
+}
+
 @layer base {
   html {
     /* Slightly larger base size for low-vision readers; respects browser zoom. */
@@ -17,5 +23,28 @@
   /* Myanmar script has tall stacked glyphs; tight line-height clips them. */
   :lang(my) {
     line-height: 1.8;
+  }
+
+  /* Thick, high-contrast focus ring for keyboard users. Uses `outline` (not box-shadow)
+     so it also survives Windows High Contrast / forced-colors mode. */
+  :focus-visible {
+    outline: 3px solid #1e3a8a;
+    outline-offset: 3px;
+  }
+
+  /* Programmatic focus targets (h1 after navigation, <main> via skip link) need no ring. */
+  [tabindex='-1']:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
