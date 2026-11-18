@@ -25,7 +25,8 @@ myetsi/
 ```
 
 ## Commands (fill in as Phase 1 creates them)
-- Frontend (in `frontend/`): `npm install`, `npm run dev`, `npm run build`, `npm run lint`, `npm test`
+- Frontend (in `frontend/`): `npm install`, `npm run dev` (http://localhost:5173), `npm run dev:phone` (HTTPS on LAN for Android mic testing), `npm run build`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm test`
+- Run backend and frontend together for development: Vite proxies `/api` to `http://localhost:8000`, so frontend code uses relative `/api/...` URLs.
 - Backend (in `backend/`): `python -m venv .venv`, `.venv\Scripts\activate`, `pip install -r requirements-dev.txt` (runtime deps only: `requirements.txt`), `uvicorn app.main:app --reload`, `pytest`, `ruff check .`, `ruff format .`
 - Windows host: PowerShell is primary; use `;` not `&&` there.
 
@@ -70,15 +71,20 @@ myetsi/
 - Cite textbook title, chapter and page when retrieved from RAG. Never invent references.
 
 ## Code style
-- TypeScript strict mode. ESLint (including `eslint-plugin-jsx-a11y`) + Prettier.
+- TypeScript strict mode. oxlint (with jsx-a11y) + Prettier (no semicolons, single quotes, width 100).
 - Python: type hints, Pydantic schemas at API boundaries, ruff for lint and format, pytest tests under `backend/tests/`.
 - Keep the structure from plan sections 3.2 / 3.3; keep architecture consistent as it grows.
 
 ## Decisions log
 - Monorepo, own git repo in `myetsi/`.
 - UI in Burmese via react-i18next from day one; English as dev/test locale.
-- Tooling: npm, pip + venv, ruff, pytest, ESLint (jsx-a11y) + Prettier; Vitest + React Testing Library.
+- Tooling: npm, pip + venv, ruff, pytest, Prettier; Vitest + React Testing Library.
+- Linter: **oxlint** with the `jsx-a11y` plugin (replaced the earlier ESLint choice because the Vite template ships oxlint). Rules in `frontend/.oxlintrc.json`; a11y violations are errors.
+- Frontend versions: React 19, Vite 8, TypeScript 7 (strict), Tailwind v4 (`@tailwindcss/vite`), React Router 7 (library mode), i18next + react-i18next.
+- Burmese font: self-hosted Noto Sans Myanmar via `@fontsource` (no Google CDN). Myanmar text uses `line-height: 1.8`.
+- i18n: locales in `frontend/src/i18n/locales/{my,en}.json`; default and fallback `my`; `<html lang>` follows the active language. **Burmese strings need native-speaker review.**
 - Audio upload limit: 60 s / 10 MB; accepted: webm, ogg, mp4/m4a, wav. Size and type enforced server-side in Phase 1. Duration is enforced client-side (auto-stop at 60 s) until Phase 2 adds audio decoding.
+- Audio is uploaded as a **raw request body** (`Content-Type: audio/webm` etc.), not multipart, so it stays in memory and is never spooled to disk. The size cap is enforced while streaming. Declared type must match the file's magic bytes. Errors return `{"detail": {"code", "message"}}`; the frontend maps `code` to a Burmese message.
 - Recording start/stop gives Web Audio earcons plus live-region announcements.
 - Phone testing: Vite dev HTTPS with `@vitejs/plugin-basic-ssl` (mic needs a secure context).
 - Pace: build one task at a time, run its tests, and wait for the user's OK before the next.

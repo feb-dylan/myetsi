@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Noto Sans Myanmar', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    /* Slightly larger base size for low-vision readers; respects browser zoom. */
+    font-size: 112.5%;
+  }
+
+  body {
+    @apply bg-white font-sans text-gray-900;
+  }
+
+  /* Myanmar script has tall stacked glyphs; tight line-height clips them. */
+  :lang(my) {
+    line-height: 1.8;
+  }
+}

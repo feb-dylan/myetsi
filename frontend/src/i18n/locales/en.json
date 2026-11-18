@@ -1,0 +1,10 @@
+{
+  "app": {
+    "name": "MyETSI",
+    "tagline": "An AI tutor you can learn with by voice"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "backHome": "Back to the home page"
+  }
+}
