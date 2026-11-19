@@ -58,6 +58,11 @@ tmp/
 # Exception: small synthetic or consented test clips only, never real student voices.
 !backend/tests/fixtures/**
 
+# ASR evaluation recordings and their transcripts stay local (speaker privacy).
+/backend/eval_data/*
+!/backend/eval_data/README.md
+!/backend/eval_data/manifest.example.csv
+
 # Claude Code local settings
 .claude/settings.local.json
 

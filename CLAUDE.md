@@ -26,6 +26,9 @@ myetsi/
 
 ## Commands (fill in as Phase 1 creates them)
 - Frontend (in `frontend/`): `npm install`, `npm run dev` (http://localhost:5173), `npm run dev:phone` (HTTPS on LAN for Android mic testing), `npm run build`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm test`
+- ASR model (once, in `backend/`): `python -m scripts.download_models` (add `--all` for evaluation variants). Weights go to `backend/models/` (gitignored).
+- ASR evaluation: put consented clips + `manifest.csv` in `backend/eval_data/` (see its README), then `python -m scripts.evaluate_asr`. The report goes to `backend/eval_results/asr_report.md`.
+- Windows console: set `PYTHONUTF8=1` when printing Burmese text from Python, otherwise cp1252 raises `UnicodeEncodeError`.
 - Run backend and frontend together for development: Vite proxies `/api` to `http://localhost:8000`, so frontend code uses relative `/api/...` URLs.
 - Backend (in `backend/`): `python -m venv .venv`, `.venv\Scripts\activate`, `pip install -r requirements-dev.txt` (runtime deps only: `requirements.txt`), `uvicorn app.main:app --reload`, `pytest`, `ruff check .`, `ruff format .`
 - Windows host: PowerShell is primary; use `;` not `&&` there.
@@ -92,10 +95,16 @@ myetsi/
 - Keyboard shortcuts on the Learning page: **Alt+Shift+R** record/stop, **Alt+Shift+P** play/pause, **Alt+Shift+A** play from start, **Alt+Shift+S** send, **Escape** stop recording or playback. Chosen because single-letter keys clash with NVDA/TalkBack quick navigation (WCAG 2.1.4). Shortcuts match `event.code` so they work with a Myanmar keyboard layout, and buttons expose `aria-keyshortcuts`. Defined in `frontend/src/accessibility/keyboard.ts`.
 - A "10 seconds left" announcement plays during recording; the on-screen timer is `aria-hidden`.
 - Hooks report events via callbacks (`onStart`, `onStop`, `onError`, ...) instead of components watching state in effects (oxlint `react/set-state-in-effect`).
+- **Phase 2 ASR:** engine `freococo/myanmar_asr` (Conformer-CTC, 24M params, Apache-2.0), weights pinned to commit `e40d48e354f6ee1b8e15e4fc513cfba7d624e80a`. Model code is **vendored and reviewed** in `backend/app/services/asr/freococo_model.py`; no remote code runs. The openslr80 fine-tune and Whisper are evaluation-only candidates; switch engines only if they win on real student-style clips.
+- Verified model facts: 16 kHz mono log-mel + CMVN, greedy CTC, whole-utterance only (**no streaming**), vocab = 2,564 Burmese syllables only (**cannot output English words**), returns nothing for < 0.5 s.
+- Audio decoding: **PyAV** (bundled FFmpeg libs), in memory, demuxer forced to the sniffed format. No system ffmpeg, no temp files. PyTorch is the **CPU-only** build (`--extra-index-url .../whl/cpu`).
+- Preprocessing: server-side 60 s limit (+2 s grace), silence detection (-45 dBFS, 30 ms frames) → `no_speech`, minimum 0.3 s voiced → `too_short`, edges trimmed with 0.25 s padding, peak-normalized to 0.9 (configurable; compare on/off in evaluation).
+- Architecture: `SpeechRecognizer` (engine interface, `recognize(samples) -> syllables`) → `SpeechToTextService` (decode, preprocess, join, timing; bounded concurrency) → `POST /api/speech/transcribe`. The model loads once at startup; if loading fails, the API still runs and transcribe returns 503 `asr_unavailable`.
+- Transcript format: `text` = syllables joined without spaces (NFC); `syllables` = raw tokens. Transcripts are student data and are **never logged**.
 - Phone testing: Vite dev HTTPS with `@vitejs/plugin-basic-ssl` (mic needs a secure context).
 - Pace: build one task at a time, run its tests, and wait for the user's OK before the next.
 - Phase 1 scope: no database, auth, WebSocket or AI models.
 
 ## Phase status
-See the plan, section 5. Current phase: **Phase 1 implemented (Tasks 1–8). All automated checks pass. Awaiting the user's manual acceptance (NVDA, Android phone) before Phase 2.**
+See the plan, section 5. Current phase: **Phase 2 implemented (Burmese ASR). Automated checks pass, including real-model tests. Waiting on the user's real-speaker evaluation clips to produce the recognition report, which is the last Phase 2 deliverable.** Phase 1 was committed by the user; its manual NVDA/Android checks are still to be reported.
 MVP target: end of Phase 5 (speak a Burmese question, hear a Burmese answer).

@@ -6,7 +6,7 @@ import { playEarcon } from '../../accessibility/earcons'
 import { SHORTCUTS, useKeyboardShortcuts } from '../../accessibility/keyboard'
 import { useAudioPlayer, type PlayerState } from '../../hooks/useAudioPlayer'
 import { useAudioRecorder } from '../../hooks/useAudioRecorder'
-import { ApiError, uploadAudio } from '../../services/api'
+import { ApiError, transcribeAudio } from '../../services/api'
 import { AudioPlayer, secondaryButton } from '../AudioPlayer/AudioPlayer'
 
 /** Announce a warning this long before the recording limit. */
@@ -45,6 +45,8 @@ export function VoiceControls() {
   const { t } = useTranslation()
   const [sending, setSending] = useState(false)
   const [message, setMessage] = useState<Message>({ key: 'voice.status.idle' })
+  /** Recognized Burmese text of the current recording. */
+  const [transcript, setTranscript] = useState<string | null>(null)
 
   const say = useCallback(
     (msg: Message) => {
@@ -58,7 +60,10 @@ export function VoiceControls() {
     beforeStart: startCue,
     warnBeforeMs: WARN_BEFORE_LIMIT_MS,
     onRequesting: () => say({ key: 'voice.status.requesting' }),
-    onStart: () => say({ key: 'voice.status.recording' }),
+    onStart: () => {
+      setTranscript(null) // a new question replaces the previous transcript
+      say({ key: 'voice.status.recording' })
+    },
     onTimeWarning: () =>
       say({ key: 'voice.status.timeWarning', params: { seconds: WARN_BEFORE_LIMIT_MS / 1000 } }),
     onStop: (recording, reason) => {
@@ -104,8 +109,9 @@ export function VoiceControls() {
     setSending(true)
     say({ key: 'voice.status.sending' })
     try {
-      await uploadAudio(recording.blob)
-      say({ key: 'voice.status.sent' })
+      const result = await transcribeAudio(recording.blob)
+      setTranscript(result.text)
+      say({ key: 'voice.status.sent', params: { text: result.text } })
     } catch (err) {
       void playEarcon('error')
       const code = err instanceof ApiError ? err.code : 'server'
@@ -192,6 +198,21 @@ export function VoiceControls() {
             {sending ? t('voice.sending') : t('voice.send')}
           </button>
         </fieldset>
+      )}
+
+      {transcript && (
+        <section
+          aria-labelledby="transcript-title"
+          className="rounded-lg border-2 border-blue-800 p-4"
+        >
+          <h3 id="transcript-title" className="text-xl font-bold">
+            {t('voice.transcriptTitle')}
+          </h3>
+          {/* lang="my": the transcript is always Burmese, even if the UI is in English. */}
+          <p lang="my" data-testid="transcript" className="mt-2 text-2xl">
+            {transcript}
+          </p>
+        </section>
       )}
     </div>
   )

@@ -122,29 +122,93 @@ describe('VoiceControls', () => {
     expect(screen.getByRole('button', { name: L.record })).toBeInTheDocument()
   })
 
-  it('sends the recording and announces success', async () => {
-    installMediaMocks()
-    const fetchMock = vi.fn(() =>
-      Promise.resolve(
-        new Response(
-          JSON.stringify({
-            status: 'received',
-            format: 'webm',
-            content_type: 'audio/webm',
-            size_bytes: 8,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-      ),
+  function transcriptResponse(text: string) {
+    return new Response(
+      JSON.stringify({
+        text,
+        syllables: [text],
+        language: 'my',
+        status: 'completed',
+        duration_seconds: 1.2,
+        processing_ms: 150,
+        engine: 'fake',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
     )
+  }
+
+  it('transcribes the recording, shows the Burmese text and announces it', async () => {
+    installMediaMocks()
+    const fetchMock = vi.fn(() => Promise.resolve(transcriptResponse('ဓာတ်ပုံဆိုတာဘာလဲ')))
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     renderLearning()
     await recordAndStop(user)
 
     await user.click(screen.getByRole('button', { name: L.send }))
-    await waitFor(() => expect(status()).toHaveTextContent('ဆာဗာသို့ ပို့ပြီးပါပြီ'))
-    expect(fetchMock).toHaveBeenCalledOnce()
+
+    const transcript = await screen.findByTestId('transcript')
+    expect(transcript).toHaveTextContent('ဓာတ်ပုံဆိုတာဘာလဲ')
+    expect(transcript).toHaveAttribute('lang', 'my')
+    expect(screen.getByRole('region', { name: 'သင်ပြောခဲ့သည်' })).toContainElement(transcript)
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('သင်ပြောခဲ့သည်မှာ- ဓာတ်ပုံဆိုတာဘာလဲ'),
+    )
+    const [url] = fetchMock.mock.calls[0] as unknown as [string]
+    expect(url).toBe('/api/speech/transcribe')
+  })
+
+  it('announces that recognition is in progress (it can take seconds)', async () => {
+    installMediaMocks()
+    let resolve: (r: Response) => void = () => {}
+    vi.stubGlobal('fetch', () => new Promise<Response>((r) => (resolve = r)))
+    const user = userEvent.setup()
+    renderLearning()
+    await recordAndStop(user)
+
+    await user.click(screen.getByRole('button', { name: L.send }))
+    expect(status()).toHaveTextContent('စာသားအဖြစ် ပြောင်းနေပါသည်')
+    expect(screen.getByRole('button', { name: 'စာသားပြောင်းနေသည်…' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    )
+    await act(async () => resolve(transcriptResponse('စီ')))
+    expect(await screen.findByTestId('transcript')).toHaveTextContent('စီ')
+  })
+
+  it('clears the previous transcript when a new recording starts', async () => {
+    installMediaMocks()
+    vi.stubGlobal('fetch', () => Promise.resolve(transcriptResponse('ပထမ')))
+    const user = userEvent.setup()
+    renderLearning()
+    await recordAndStop(user)
+    await user.click(screen.getByRole('button', { name: L.send }))
+    await screen.findByTestId('transcript')
+
+    await user.click(screen.getByRole('button', { name: L.record }))
+    await screen.findByRole('button', { name: L.stop })
+    expect(screen.queryByTestId('transcript')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['no_speech', 'စကားသံ မကြားရပါ'],
+    ['asr_unavailable', 'အသုံးမပြုနိုင်ပါ'],
+  ])('announces the %s error in Burmese', async (code, expected) => {
+    installMediaMocks()
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ detail: { code, message: 'x' } }), {
+          status: code === 'asr_unavailable' ? 503 : 422,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderLearning()
+    await recordAndStop(user)
+    await user.click(screen.getByRole('button', { name: L.send }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(expected))
+    expect(screen.queryByTestId('transcript')).not.toBeInTheDocument()
   })
 
   it('announces upload errors from the backend code', async () => {

@@ -6,19 +6,25 @@
  */
 const BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
-export const UPLOAD_ERROR_CODES = [
-  // From the backend (app/schemas/speech.py ErrorDetail.code)
+export const API_ERROR_CODES = [
+  // From the backend (app/schemas/speech.py ErrorCode)
   'unsupported_type',
   'content_mismatch',
   'too_large',
   'empty',
+  'decode_failed',
+  'too_long',
+  'too_short',
+  'no_speech',
+  'asr_unavailable',
+  'transcription_failed',
   // Client-side
   'network',
   'timeout',
   'server',
 ] as const
 
-export type ApiErrorCode = (typeof UPLOAD_ERROR_CODES)[number]
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
 
 export class ApiError extends Error {
   readonly code: ApiErrorCode
@@ -30,15 +36,19 @@ export class ApiError extends Error {
   }
 }
 
-export interface UploadResult {
-  status: 'received'
-  format: 'webm' | 'ogg' | 'mp4' | 'wav'
-  content_type: string
-  size_bytes: number
+export interface TranscriptionResult {
+  /** Recognized Burmese text (Myanmar Unicode). */
+  text: string
+  syllables: string[]
+  language: 'my'
+  status: 'completed'
+  duration_seconds: number
+  processing_ms: number
+  engine: string
 }
 
 function isKnownCode(value: unknown): value is ApiErrorCode {
-  return typeof value === 'string' && (UPLOAD_ERROR_CODES as readonly string[]).includes(value)
+  return typeof value === 'string' && (API_ERROR_CODES as readonly string[]).includes(value)
 }
 
 async function readErrorCode(response: Response): Promise<ApiErrorCode> {
@@ -52,17 +62,14 @@ async function readErrorCode(response: Response): Promise<ApiErrorCode> {
   return 'server'
 }
 
-/** Sends the recording as the raw request body (decided: no multipart, never spooled to disk). */
-export async function uploadAudio(
-  blob: Blob,
-  { timeoutMs = 30_000 }: { timeoutMs?: number } = {},
-): Promise<UploadResult> {
+/** POST a recording as the raw request body (decided: no multipart, never spooled to disk). */
+async function postAudio<T>(path: string, blob: Blob, timeoutMs: number): Promise<T> {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), timeoutMs)
 
   let response: Response
   try {
-    response = await fetch(`${BASE_URL}/api/speech/upload`, {
+    response = await fetch(`${BASE_URL}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': blob.type || 'application/octet-stream' },
       body: blob,
@@ -75,5 +82,16 @@ export async function uploadAudio(
   }
 
   if (!response.ok) throw new ApiError(await readErrorCode(response))
-  return (await response.json()) as UploadResult
+  return (await response.json()) as T
+}
+
+/**
+ * Burmese speech -> text. CPU inference plus a possible cold start on free hosting can
+ * take a while, so the timeout is generous.
+ */
+export function transcribeAudio(
+  blob: Blob,
+  { timeoutMs = 90_000 }: { timeoutMs?: number } = {},
+): Promise<TranscriptionResult> {
+  return postAudio<TranscriptionResult>('/api/speech/transcribe', blob, timeoutMs)
 }

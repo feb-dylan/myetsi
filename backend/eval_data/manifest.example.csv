@@ -1,0 +1,4 @@
+file,reference,speaker,gender,speed,noise,device
+s01_q01.webm,ဓာတ်ပုံ ဆိုတာ ဘာလဲ,s01,female,normal,quiet,android
+s01_q02.webm,အပင်တွေ ဘယ်လို အစာချက်လဲ,s01,female,fast,quiet,android
+s02_q01.wav,ကမ္ဘာမြေ ဘာကြောင့် လှည့်နေတာလဲ,s02,male,slow,noisy,laptop

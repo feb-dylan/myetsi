@@ -4,19 +4,38 @@ Audio is sent as the raw request body (e.g. Content-Type: audio/webm) and read
 in memory only. It is never written to disk and is discarded after the request.
 """
 
+import logging
+from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 
 from app.core.config import Settings, get_settings
-from app.schemas.speech import ErrorDetail, UploadResponse
-from app.utils.audio import CONTENT_TYPES, format_for_content_type, parse_content_type, sniff_format
+from app.schemas.speech import ErrorDetail, TranscriptionResponse, UploadResponse
+from app.services.audio_processor import AudioError
+from app.services.speech_to_text import SpeechToTextService
+from app.utils.audio import (
+    CONTENT_TYPES,
+    AudioFormat,
+    format_for_content_type,
+    parse_content_type,
+    sniff_format,
+)
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/speech", tags=["speech"])
 
 
 def _error(status_code: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code, detail=ErrorDetail(code=code, message=message).model_dump())
+
+
+@dataclass(frozen=True)
+class ValidatedAudio:
+    data: bytes
+    format: AudioFormat
+    content_type: str
 
 
 async def read_limited_body(request: Request, max_bytes: int) -> bytes:
@@ -33,34 +52,10 @@ async def read_limited_body(request: Request, max_bytes: int) -> bytes:
     return bytes(buffer)
 
 
-_ERROR_RESPONSES = {
-    code: {"model": ErrorDetail, "description": desc}
-    for code, desc in {
-        400: "Empty audio",
-        413: "Audio too large",
-        415: "Unsupported or mismatched audio type",
-    }.items()
-}
-
-
-@router.post(
-    "/upload",
-    response_model=UploadResponse,
-    status_code=status.HTTP_200_OK,
-    responses=_ERROR_RESPONSES,
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {
-                ct: {"schema": {"type": "string", "format": "binary"}} for ct in CONTENT_TYPES
-            },
-        }
-    },
-)
-async def upload_audio(
-    request: Request,
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> UploadResponse:
+async def validated_audio(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> ValidatedAudio:
+    """Shared validation: allowed type, size limit, non-empty, content matches type."""
     content_type = request.headers.get("content-type")
     declared_format = format_for_content_type(content_type)
     if declared_format is None:
@@ -73,10 +68,72 @@ async def upload_audio(
     if sniff_format(data) != declared_format:
         raise _error(415, "content_mismatch", "Audio content does not match its declared type.")
 
-    # Phase 1: nothing else to do. Phase 2 will pass `data` to SpeechToTextService.
+    return ValidatedAudio(data, declared_format, parse_content_type(content_type))
+
+
+def get_stt_service(request: Request) -> SpeechToTextService:
+    stt = getattr(request.app.state, "stt", None)
+    if stt is None:
+        raise _error(503, "asr_unavailable", "Speech recognition is not available right now.")
+    return stt
+
+
+def _responses(*codes: int) -> dict[int | str, dict[str, object]]:
+    return {code: {"model": ErrorDetail} for code in codes}
+
+
+_AUDIO_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {ct: {"schema": {"type": "string", "format": "binary"}} for ct in CONTENT_TYPES},
+    }
+}
+
+
+@router.post(
+    "/upload",
+    response_model=UploadResponse,
+    responses=_responses(400, 413, 415),
+    openapi_extra=_AUDIO_BODY,
+)
+async def upload_audio(
+    audio: Annotated[ValidatedAudio, Depends(validated_audio)],
+) -> UploadResponse:
+    """Phase 1 endpoint: validates audio and reports what was received."""
     return UploadResponse(
         status="received",
-        format=declared_format,
-        content_type=parse_content_type(content_type),
-        size_bytes=len(data),
+        format=audio.format,
+        content_type=audio.content_type,
+        size_bytes=len(audio.data),
+    )
+
+
+@router.post(
+    "/transcribe",
+    response_model=TranscriptionResponse,
+    responses=_responses(400, 413, 415, 422, 500, 503),
+    openapi_extra=_AUDIO_BODY,
+)
+async def transcribe_audio(
+    stt: Annotated[SpeechToTextService, Depends(get_stt_service)],
+    audio: Annotated[ValidatedAudio, Depends(validated_audio)],
+) -> TranscriptionResponse:
+    """Burmese speech -> Myanmar Unicode text."""
+    try:
+        # CPU-bound: run in a worker thread so the event loop stays responsive.
+        result = await run_in_threadpool(stt.transcribe, audio.data, audio.format)
+    except AudioError as exc:
+        raise _error(422, exc.code, exc.message) from exc
+    except Exception as exc:
+        logger.exception("transcription failed")
+        raise _error(500, "transcription_failed", "Speech recognition failed.") from exc
+
+    return TranscriptionResponse(
+        text=result.text,
+        syllables=result.syllables,
+        language="my",
+        status="completed",
+        duration_seconds=result.duration_seconds,
+        processing_ms=result.processing_ms,
+        engine=result.engine,
     )

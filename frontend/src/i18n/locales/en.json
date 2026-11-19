@@ -45,7 +45,7 @@
     "pause": "Pause",
     "replay": "Play from start",
     "send": "Send",
-    "sending": "Sending…",
+    "sending": "Recognizing…",
     "recordingGroup": "Your recording",
     "status": {
       "idle": "Ready to record. Press the Record button.",
@@ -57,8 +57,8 @@
       "playing": "Playing.",
       "paused": "Paused.",
       "ended": "Playback finished.",
-      "sending": "Sending your recording…",
-      "sent": "Your recording was sent to the server."
+      "sending": "Recognizing your speech. This can take a few seconds…",
+      "sent": "You said: {{text}}"
     },
     "errors": {
       "permission_denied": "Microphone access is blocked. Allow it in your browser settings and try again.",
@@ -76,8 +76,15 @@
       "empty": "The recording is empty. Please record again.",
       "network": "Cannot reach the server. Check your internet connection and try again.",
       "timeout": "The server took too long to respond. Please try again.",
-      "server": "The server had a problem. Please try again in a moment."
-    }
+      "server": "The server had a problem. Please try again in a moment.",
+      "decode_failed": "The recording could not be read. Please record again.",
+      "too_long": "The recording is too long. Please record a shorter question.",
+      "too_short": "The recording is too short. Please say your question again.",
+      "no_speech": "No speech was heard. Speak closer to the microphone and try again.",
+      "asr_unavailable": "Speech recognition is not available right now. Please try again in a moment.",
+      "transcription_failed": "Something went wrong while recognizing your speech. Please try again."
+    },
+    "transcriptTitle": "You said"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
