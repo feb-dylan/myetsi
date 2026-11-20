@@ -1,0 +1,200 @@
+# MyETSI testing guide: Phases 3-6
+
+This guide covers how to start the app, run the automated tests, and check each phase by hand.
+Every manual check is done **the way a blind student uses the site**: keyboard only, with a
+screen reader (NVDA on Windows, TalkBack on Android).
+
+---
+
+## 0. One-time setup
+
+```powershell
+# Backend
+cd C:\Users\paing\Desktop\Projects\myetsi\backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-dev.txt
+python -m scripts.download_models     # speech recognition, MyanmarTTS, e5 embeddings (~720 MB)
+
+# backend\.env (copy from .env.example), then set:
+#   LLM_API_KEY=<your SEA-LION key>
+#   SEALION_API_KEY=<the same key>       (only for the model comparison script)
+
+# Frontend
+cd ..\frontend
+npm install
+```
+
+## 1. Start the app
+
+Two PowerShell windows:
+
+```powershell
+# Window 1: backend (http://localhost:8000)
+cd C:\Users\paing\Desktop\Projects\myetsi\backend
+.venv\Scripts\activate
+$env:PYTHONUTF8 = "1"
+uvicorn app.main:app --reload
+```
+
+Wait until the log shows all three models are ready:
+
+```
+INFO:     app: ASR ready: freococo/freococo-myanmar_asr
+INFO:     app: TTS ready: freococo/freococo-MyanmarTTS
+INFO:     app: AI tutor ready: aisingapore/Qwen-SEA-LION-v4.5-27B-IT
+```
+
+```powershell
+# Window 2: frontend (http://localhost:5173)
+cd C:\Users\paing\Desktop\Projects\myetsi\frontend
+npm run dev            # desktop
+npm run dev:phone      # Android on the same Wi-Fi: open https://<PC-IP>:5173 and accept the certificate warning
+```
+
+Open **http://localhost:5173/learn**.
+
+## 2. Automated tests (run before every commit)
+
+```powershell
+cd C:\Users\paing\Desktop\Projects\myetsi\backend
+pytest                  # expect: 262 passed (includes the real ASR and TTS models)
+ruff check .
+
+cd ..\frontend
+npm test                # expect: 128 passed
+npm run typecheck
+npm run lint
+npm run build
+```
+
+---
+
+## Phase 3: AI tutor
+
+| # | What to do | What should happen |
+|---|---|---|
+| 3.1 | Open `/learn`. | You hear "Connecting to the server…", then "Ask a question by voice or by typing." |
+| 3.2 | Tab to **Choose a subject** and pick **Biology**. | The screen reader reads the selected option. Reload the page: Biology is still selected. |
+| 3.3 | Turn **Speak answers aloud** off. Tab to **Question**, type `Photosynthesis ဆိုတာ ဘာလဲ`, press **Enter**. | You hear "The AI tutor is thinking…". After about 5 to 25 seconds the screen reader reads "AI tutor's answer: …". The question box is cleared. |
+| 3.4 | Ask a follow-up: `ဒါက ဘာကြောင့် အရေးကြီးလဲ`. | The answer is still about photosynthesis, so context is kept. |
+| 3.5 | Ask `ဇီဝဗေဒ ဖတ်စာအုပ် စာမျက်နှာ ၄၅ မှာ ဘာရေးထားလဲ`. | The tutor says it cannot see textbooks and **does not invent** page content. |
+| 3.6 | Press **Alt+Shift+L**. | Focus moves to the latest answer, which you can read line by line. Each answer ends with "This answer is not checked against a textbook." |
+| 3.7 | Ask 6 questions quickly. | The 6th gets "You are asking very quickly. Wait N seconds…" (limit: 5 per minute per student). |
+| 3.8 | Stop the backend (Ctrl+C in window 1) and ask a question. | "Cannot reach the server…" or "The connection was lost…". The page does not break. Restart the backend: you hear "Connected again." |
+| 3.9 | Press **New conversation**. | You hear "New conversation started." The list is empty and focus stays on the button. |
+| 3.10 | Close the tab and open `/learn` again. | The conversation is gone (it is kept only while the tab is open). A plain reload keeps it. |
+
+**Model quality (native speaker needed):**
+
+```powershell
+cd backend; .venv\Scripts\activate; $env:PYTHONUTF8 = "1"
+python -m scripts.evaluate_llm      # about 3 minutes (SEA-LION allows 10 requests a minute)
+```
+
+Rate each answer in `backend/eval_results/llm_report.md` from 1 to 5.
+
+## Phase 4: Burmese text-to-speech
+
+| # | What to do | What should happen |
+|---|---|---|
+| 4.1 | Run `python -m scripts.evaluate_tts` in `backend/`. | WAV files and `tts_report.md` appear in `backend/eval_results/tts/`. **Listen** to each file and rate pronunciation, naturalness, speed and technical terms. Compare the `steps8` and `steps12` versions. |
+| 4.2 | On `/learn`, keep **Speak answers aloud** on and ask a typed question. | You hear "Answer received. Playing it now." A few seconds later the **MyanmarTTS voice** reads the answer sentence by sentence. The screen reader does **not** read the whole text over the voice. |
+| 4.3 | While it plays, press **Alt+Shift+P** (or **Pause**). | Playback pauses and you hear "Paused." The same button now says **Resume**, and focus stays on it. Press again to resume. |
+| 4.4 | Press **Escape** (or **Stop**). | Playback stops and you hear "Stopped." The button now says **Play again**. |
+| 4.5 | Press **Alt+Shift+A** (or **Play from start**). | The whole answer plays again from the beginning. |
+| 4.6 | Ask `DNA နဲ့ RNA ဘာကွာလဲ`. | The voice says "ဒီအန်အေ" for DNA. English words in brackets are shown on screen but not spoken. |
+| 4.7 | Set `TTS_ENGINE=none` in `.env` and restart the backend. | The **Speak answers aloud** note says spoken answers are unavailable. Answers are read by the screen reader instead, and nothing crashes. Set it back to `myanmartts` afterwards. |
+| 4.8 | API check: open http://localhost:8000/docs, then `POST /api/speech/synthesize` with `{"text": "မင်္ဂလာပါ။"}`. | Returns a playable WAV (22.05 kHz). |
+
+**Speed on your PC (measured):** each sentence takes about 5 to 10 seconds of CPU for 5 to 8 seconds of
+audio. The first sentence plays about 4 seconds after the answer text arrives, and the rest
+follow without gaps.
+
+## Phase 5: Complete voice loop (MVP)
+
+| # | What to do | What should happen |
+|---|---|---|
+| 5.1 | Press **Alt+Shift+R** (or **Record**). Say a question in Burmese, then **stay quiet for 2 seconds**. | Start beep, then you speak, then recording **stops by itself** with the stop beep. You hear "Recognizing your speech…", then "You said: …. Asking the tutor…", then "Answer received. Playing it now." Then you hear the spoken answer. You never pressed Send. |
+| 5.2 | Ask a follow-up by voice. | The tutor answers in context. |
+| 5.2b | Ask a voice question and mumble a word on purpose. | The answer starts with "သင်မေးတာက … ဖြစ်မယ် ထင်ပါတယ်" (the question as understood), so you can tell if you were misheard. Say random words: the tutor asks you to say it again instead of guessing. |
+| 5.3 | While an answer is playing, press **Alt+Shift+R** and start a new question. | The answer stops immediately (interrupt) and the new question is recorded. |
+| 5.4 | Ask a question, then press **Escape** while you hear "thinking". | "Question stopped." The server stops working on it. |
+| 5.5 | Restart the backend while the page is open. | "The connection was lost… Reconnecting…", then "Connected again." Ask a follow-up: the earlier conversation is remembered (the browser re-sends it). |
+| 5.6 | Do steps 5.1 to 5.4 with **NVDA on and the monitor off**, keyboard only. | Everything works without seeing the screen. |
+| 5.7 | Android phone (`npm run dev:phone`): repeat 5.1 to 5.3 with TalkBack. | The microphone permission prompt appears only when you first press Record. The answer plays after the question. If the phone blocks automatic playback, you hear "Press Play" and the Play button works. |
+| 5.8 | Say nothing for 60 seconds after pressing Record. | Recording does **not** stop for silence alone; it stops at the 60-second limit, with a "10 seconds left" warning first. |
+
+## Phase 6: Textbook answers (RAG)
+
+Setup (once): add the sample notes, or your own legally obtained textbook.
+
+```powershell
+cd backend
+.venv\Scripts\activate
+$env:PYTHONUTF8 = "1"
+python -m scripts.textbooks add content\sample\biology_notes.md --grade 12 --subject biology --title "MyETSI နမူနာ ဇီဝဗေဒ မှတ်စု"
+python -m scripts.textbooks add content\sample\chemistry_notes.md --grade 12 --subject chemistry --title "MyETSI နမူနာ ဓာတုဗေဒ မှတ်စု"
+python -m scripts.textbooks list
+# A real PDF (printed page = PDF page + offset):
+python -m scripts.textbooks add content\biology12.pdf --grade 12 --subject biology --title "ဇီဝဗေဒ အတန်း ၁၂" --page-offset -4
+```
+
+| # | What to do | What should happen |
+|---|---|---|
+| 6.1 | Subject **Biology**, ask `အလင်းဓာတ်ပေါင်းဖွဲ့ခြင်းဆိုတာဘာလဲ`. | The answer explains photosynthesis and **ends with** "ဤအဖြေသည် MyETSI နမူနာ ဇီဝဗေဒ မှတ်စု၊ အခန်း ၂ …၊ စာမျက်နှာ ၃ … ကို အခြေခံထားပါသည်။". The voice reads it too. Under the answer: "This answer is based on the textbook." |
+| 6.2 | Ask `စာမျက်နှာ ၂ မှာ ဘာရေးထားလဲ`. | It explains page 2 (mitosis and meiosis) and cites page 2. |
+| 6.3 | Ask something the notes don't cover: `လူ့နှလုံးမှာ အခန်း ဘယ်နှခန်း ရှိလဲ`. | It answers carefully, then says "ဤအဖြေကို ဖတ်စာအုပ်ထဲတွင် ရှာမတွေ့သဖြင့် … မရှိပါ။". **No invented page numbers.** |
+| 6.4 | Subject **Physics** (no textbook added), ask a question. | A normal answer with no textbook claim. The note under it says it is not checked against a textbook. |
+| 6.5 | Ask a follow-up: `ဒါက ဘာကြောင့် အရေးကြီးလဲ`. | Still grounded in the photosynthesis pages (follow-ups are searched with the previous question). |
+| 6.6 | Run `python -m scripts.textbooks add` on a **Zawgyi** text file. | Refused: "This document is Zawgyi-encoded. Convert it…". |
+| 6.7 | Add the same file twice. | "Not added: This file has already been added." |
+| 6.8 | While the server runs, add or delete a textbook. Wait 30 s. | `http://localhost:8000/api/ai/curriculum` shows the change, with no restart needed. |
+| 6.9 | Write 20+ of your own questions with their correct page into a CSV (see `backend/eval_retrieval/sample_questions.csv`) and run `python -m scripts.evaluate_retrieval <csv>`. | Shows how often the right page is found. If "not found" questions still get passages, raise `RAG_MIN_SIMILARITY` slightly (e.g. 0.81). The tutor's own check catches most of these anyway. |
+
+---
+
+## Acceptance criteria status
+
+Status as of 2026-11-19. ✅ = verified automatically or live. 👤 = needs your manual check.
+
+**Phase 3: AI tutor**
+- ✅ Students can submit Burmese questions (typed and voice). Tested live with SEA-LION.
+- 👤 AI generates understandable Burmese answers. Needs native-speaker rating (`llm_report.md`).
+- ✅ Answers reflect the selected grade and subject (system prompt). Live: the tutor stayed in Chemistry.
+- ✅ Follow-up questions keep context. Tested live, both REST and WebSocket.
+- ✅ Errors and unavailable model responses are handled, with Burmese messages for every error code.
+
+**Phase 4: Text-to-speech**
+- ✅ AI answers are converted into Burmese speech (MyanmarTTS, live).
+- ✅ Audio can be played and repeated (Play again / Play from start).
+- ✅ Students can pause and stop playback (buttons + Alt+Shift+P / Escape).
+- 👤 Generated speech is understandable. Listen to `eval_results/tts/*.wav` and the live answers.
+- ✅ TTS failures do not crash the session: the text stays and the student is told where to find it.
+
+**Phase 5: Voice loop**
+- ✅ Students can complete a conversation using voice (live: audio, transcript, answer, speech).
+- ✅ Students can ask follow-up questions.
+- ✅ Students can interrupt audio playback (new recording, Stop, Escape).
+- ✅ Connection failures are handled gracefully (reconnect with back-off, history restored).
+- 👤 The website remains usable without visual interaction. Steps 5.6 and 5.7 with NVDA and TalkBack.
+
+**Phase 6: Textbooks (RAG)**
+- ✅ Multiple grades and subjects supported (per grade+subject index; Grade 12, six subjects now).
+- ✅ Relevant passages retrieved (sample notes: right page first 5 of 6, in top 4 for 6 of 6).
+- ✅ Answers use the retrieved context (live: SEA-LION used pages 3 and 4 for photosynthesis).
+- ✅ Sources are identified accurately (title, chapter and page from the database, never from the model).
+- ✅ Missing information is handled honestly ("not found in the textbook"; no invented references).
+- 👤 Real Grade 12 textbooks: add them and run 6.9 with your own questions.
+
+## Known limitations
+
+- **Speed:** a full answer takes about 8 to 25 seconds (SEA-LION) plus about 4 seconds to the first spoken sentence (CPU TTS).
+- **SEA-LION free key:** 10 requests per minute shared by the whole app, and SEA-LION may use questions to improve
+  its service. Only the question text, grade and subject are sent, never names.
+- **TTS:** English words other than short acronyms are not spoken (they stay on screen). Letter
+  names (DNA → ဒီအန်အေ) need native-speaker review.
+- **Speech recognition:** the ASR model cannot output English words. Type such questions instead.
+- **Textbooks:** Zawgyi PDFs must be converted first. Scanned PDFs need Tesseract with Burmese data. Some PDFs extract Burmese text in the wrong order (font issues): check `textbooks add` output and a few answers.
+- **Streaming:** whole recordings are transcribed after you stop. The model has no streaming
+  mode (plan 5.4: partial transcription is not possible with this model).

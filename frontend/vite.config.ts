@@ -21,6 +21,9 @@ export default defineConfig(({ mode }) => {
       // Same-origin requests avoid CORS and HTTPS->HTTP mixed-content blocking on the phone.
       proxy: {
         '/api': { target: 'http://localhost:8000', changeOrigin: true },
+        // Learning-session WebSocket (Phase 5). The browser's Origin header is kept, so the
+        // backend's origin check still sees http(s)://localhost:5173.
+        '/ws': { target: 'ws://localhost:8000', ws: true },
       },
     },
     test: {

@@ -8,13 +8,16 @@ import logging
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
+from app.api.errors import api_error, error_responses
 from app.core.config import Settings, get_settings
-from app.schemas.speech import ErrorDetail, TranscriptionResponse, UploadResponse
+from app.core.rate_limit import SlidingWindowLimiter, client_key
+from app.schemas.speech import SynthesizeRequest, TranscriptionResponse, UploadResponse
 from app.services.audio_processor import AudioError
 from app.services.speech_to_text import SpeechToTextService
+from app.services.text_to_speech import NothingToSayError, TextToSpeechService
 from app.utils.audio import (
     CONTENT_TYPES,
     AudioFormat,
@@ -28,7 +31,7 @@ router = APIRouter(prefix="/api/speech", tags=["speech"])
 
 
 def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code, detail=ErrorDetail(code=code, message=message).model_dump())
+    return api_error(status_code, code, message)
 
 
 @dataclass(frozen=True)
@@ -78,8 +81,7 @@ def get_stt_service(request: Request) -> SpeechToTextService:
     return stt
 
 
-def _responses(*codes: int) -> dict[int | str, dict[str, object]]:
-    return {code: {"model": ErrorDetail} for code in codes}
+_responses = error_responses
 
 
 _AUDIO_BODY = {
@@ -136,4 +138,60 @@ async def transcribe_audio(
         duration_seconds=result.duration_seconds,
         processing_ms=result.processing_ms,
         engine=result.engine,
+    )
+
+
+def get_tts_service(request: Request) -> TextToSpeechService:
+    tts = getattr(request.app.state, "tts", None)
+    if tts is None:
+        raise _error(503, "tts_unavailable", "Speech synthesis is not available right now.")
+    return tts
+
+
+@router.post(
+    "/synthesize",
+    response_class=Response,
+    responses={
+        200: {"content": {"audio/wav": {}}, "description": "Mono 16-bit PCM WAV."},
+        **_responses(422, 429, 500, 503),
+    },
+)
+async def synthesize_speech(
+    body: SynthesizeRequest,
+    request: Request,
+    tts: Annotated[TextToSpeechService, Depends(get_tts_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Response:
+    """Burmese text -> WAV audio. Send one segment at a time (see /api/ai/ask)."""
+    text = body.text.strip()
+    if not text:
+        raise _error(422, "empty_text", "No text to speak.")
+    if len(text) > settings.tts_max_chars:
+        raise _error(
+            422, "text_too_long", f"Text is longer than {settings.tts_max_chars} characters."
+        )
+    limiter: SlidingWindowLimiter = request.app.state.tts_limiter
+    key = client_key(request)
+    wait = limiter.retry_after(key)
+    if wait is not None:
+        raise api_error(429, "rate_limited", "Too many speech requests.", retry_after=wait)
+    limiter.hit(key)
+
+    try:
+        result = await run_in_threadpool(tts.synthesize, text)
+    except NothingToSayError as exc:
+        raise _error(422, exc.code, "The text contains nothing to say.") from exc
+    except Exception as exc:
+        logger.exception("synthesis failed")
+        raise _error(500, "synthesis_failed", "Speech synthesis failed.") from exc
+
+    return Response(
+        content=result.audio,
+        media_type=result.media_type,
+        headers={
+            "X-Audio-Duration": str(result.duration_seconds),
+            "X-Processing-Ms": str(result.processing_ms),
+            "X-TTS-Engine": result.engine,
+            "Cache-Control": "no-store",
+        },
     )

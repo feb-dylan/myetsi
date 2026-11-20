@@ -58,6 +58,12 @@ tmp/
 # Exception: small synthetic or consented test clips only, never real student voices.
 !backend/tests/fixtures/**
 
+# Local database and textbook files (textbooks may be copyrighted: never commit them).
+/backend/data/
+/backend/content/*
+!/backend/content/README.md
+!/backend/content/sample/
+
 # ASR evaluation recordings and their transcripts stay local (speaker privacy).
 /backend/eval_data/*
 !/backend/eval_data/README.md

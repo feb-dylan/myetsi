@@ -1,11 +1,13 @@
 """Download pretrained model weights, pinned to reviewed commits.
 
 Usage (from backend/):
-    python -m scripts.download_models            # default ASR model only
+    python -m scripts.download_models            # default ASR, TTS and embedding models
     python -m scripts.download_models --all      # also evaluation-only variants
 
-Weights go to backend/models/ (gitignored). Only data files are downloaded; the model
-code is vendored and reviewed in app/services/asr/freococo_model.py, so no remote code runs.
+Weights go to backend/models/ (gitignored). Only data files are downloaded; the model code
+is vendored and reviewed (app/services/asr/freococo_model.py,
+app/services/tts/myanmartts_model.py, app/services/rag/e5_model.py), so no remote code
+runs.
 """
 
 import argparse
@@ -35,6 +37,17 @@ ASR_FILES = (
     "example.mp3",
 )
 
+TTS_FILES = (
+    "model_fp16.safetensors",  # 31M-parameter StableTTS weights (CC0), loaded as float32
+    "vocos.pt",  # Vocos vocoder (MIT), plain state dict, loaded with weights_only=True
+    "samples/sample_0.wav",  # reference voice clip (CC0) that sets the speaking voice
+    "config.json",
+    "LICENSE",
+    "NOTICE",
+)
+
+EMBEDDING_FILES = ("model.safetensors", "tokenizer.json", "config.json", "LICENSE")
+
 MODELS = (
     ModelSpec(
         key="freococo-myanmar_asr",
@@ -49,6 +62,20 @@ MODELS = (
         revision="",  # filled in by --all on first use; see resolve_revision()
         files=ASR_FILES,
         default=False,
+    ),
+    ModelSpec(
+        key="freococo-MyanmarTTS",
+        repo_id="freococo/MyanmarTTS",
+        revision="462c8b95b7dc50fb4d1cbf18c49642e247c75ec8",
+        files=TTS_FILES,
+        default=True,
+    ),
+    ModelSpec(
+        key="intfloat-multilingual-e5-small",
+        repo_id="intfloat/multilingual-e5-small",
+        revision="614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        files=EMBEDDING_FILES,
+        default=True,
     ),
 )
 

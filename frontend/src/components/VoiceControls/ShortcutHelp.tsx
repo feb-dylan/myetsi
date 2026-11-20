@@ -6,7 +6,7 @@ const ITEMS = [
   ['record', SHORTCUTS.record],
   ['play', SHORTCUTS.play],
   ['replay', SHORTCUTS.replay],
-  ['send', SHORTCUTS.send],
+  ['latestAnswer', SHORTCUTS.latestAnswer],
   ['stop', SHORTCUTS.stop],
 ] as const
 

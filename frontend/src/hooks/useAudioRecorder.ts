@@ -10,10 +10,16 @@ export type RecorderError =
   | 'mic_busy' // another app holds the microphone
   | 'recording_failed'
 
-export type StopReason = 'user' | 'limit'
+export type StopReason = 'user' | 'limit' | 'silence'
 
 /** Decided limit: 60 s per question (matches backend MAX_AUDIO_SECONDS). */
 export const MAX_RECORDING_MS = 60_000
+
+/** Level (dBFS) above which the microphone counts as hearing speech. */
+export const SPEECH_LEVEL_DBFS = -45
+/** Silence detection never stops a recording before this. */
+export const MIN_RECORDING_MS = 1_000
+const LEVEL_POLL_MS = 100
 
 /** Preferred formats, best first. All are accepted by POST /api/speech/upload. */
 export const MIME_CANDIDATES = [
@@ -44,6 +50,63 @@ export interface UseAudioRecorderOptions {
   /** Called once per recording when this much time remains. */
   warnBeforeMs?: number
   onTimeWarning?: (remainingMs: number) => void
+  /**
+   * Stop automatically after this much silence, once speech has been heard
+   * (stopReason = 'silence'). Off when undefined or when Web Audio is unavailable.
+   */
+  silenceStopMs?: number
+}
+
+/**
+ * Watches the microphone level and calls onSilence after `silenceMs` of quiet that follows
+ * speech. Returns a cleanup function. Uses Web Audio; does nothing if it is unavailable.
+ */
+export function watchForSilence(
+  stream: MediaStream,
+  silenceMs: number,
+  onSilence: () => void,
+): () => void {
+  const Ctor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctor) return () => {}
+  let context: AudioContext
+  try {
+    context = new Ctor()
+  } catch {
+    return () => {}
+  }
+  const analyser = context.createAnalyser()
+  analyser.fftSize = 2048
+  context.createMediaStreamSource(stream).connect(analyser)
+  const samples = new Float32Array(analyser.fftSize)
+  const startedAt = Date.now()
+  let heardSpeech = false
+  let lastSpeechAt = startedAt
+
+  const timer = window.setInterval(() => {
+    analyser.getFloatTimeDomainData(samples)
+    let sum = 0
+    for (const s of samples) sum += s * s
+    const dbfs = 10 * Math.log10(sum / samples.length + 1e-12)
+    const now = Date.now()
+    if (dbfs > SPEECH_LEVEL_DBFS) {
+      heardSpeech = true
+      lastSpeechAt = now
+    } else if (
+      heardSpeech &&
+      now - lastSpeechAt >= silenceMs &&
+      now - startedAt >= MIN_RECORDING_MS
+    ) {
+      window.clearInterval(timer)
+      onSilence()
+    }
+  }, LEVEL_POLL_MS)
+
+  return () => {
+    window.clearInterval(timer)
+    void context.close().catch(() => {})
+  }
 }
 
 export function pickMimeType(): string {
@@ -108,6 +171,7 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
   const streamRef = useRef<MediaStream | null>(null)
   const urlRef = useRef<string | null>(null)
   const timersRef = useRef<{ limit?: number; tick?: number }>({})
+  const silenceWatchRef = useRef<(() => void) | null>(null)
   const reasonRef = useRef<StopReason>('user')
   const busyRef = useRef(false)
   const mountedRef = useRef(false)
@@ -119,6 +183,8 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
   }, [])
 
   const releaseMic = useCallback(() => {
+    silenceWatchRef.current?.()
+    silenceWatchRef.current = null
     streamRef.current?.getTracks().forEach((track) => track.stop())
     streamRef.current = null
     window.clearTimeout(timersRef.current.limit)
@@ -246,6 +312,10 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
     callbacks.current.onStart?.()
 
     timersRef.current.limit = window.setTimeout(() => stopWith('limit'), maxDurationMs)
+    const { silenceStopMs } = callbacks.current
+    if (silenceStopMs !== undefined) {
+      silenceWatchRef.current = watchForSilence(stream, silenceStopMs, () => stopWith('silence'))
+    }
     timersRef.current.tick = window.setInterval(() => {
       const elapsed = Date.now() - startedAt
       setElapsedMs(elapsed)

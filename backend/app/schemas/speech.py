@@ -1,22 +1,16 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.schemas.errors import ErrorCode, ErrorDetail
 from app.utils.audio import AudioFormat
 
-ErrorCode = Literal[
-    # upload validation
-    "unsupported_type",
-    "content_mismatch",
-    "too_large",
-    "empty",
-    # transcription
-    "decode_failed",
-    "too_long",
-    "too_short",
-    "no_speech",
-    "asr_unavailable",
-    "transcription_failed",
+__all__ = [
+    "ErrorCode",
+    "ErrorDetail",
+    "SynthesizeRequest",
+    "TranscriptionResponse",
+    "UploadResponse",
 ]
 
 
@@ -25,6 +19,12 @@ class UploadResponse(BaseModel):
     format: AudioFormat
     content_type: str
     size_bytes: int
+
+
+class SynthesizeRequest(BaseModel):
+    text: str = Field(max_length=4000)
+    """Burmese text, ideally one sentence or a few (see /api/ai/ask `speech_segments`)."""
+    language: Literal["my"] = "my"
 
 
 class TranscriptionResponse(BaseModel):
@@ -37,10 +37,3 @@ class TranscriptionResponse(BaseModel):
     duration_seconds: float
     processing_ms: int
     engine: str
-
-
-class ErrorDetail(BaseModel):
-    """Errors carry a stable `code` so the frontend can show a Burmese message."""
-
-    code: ErrorCode
-    message: str

@@ -2,9 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -31,6 +31,54 @@ class Settings(BaseSettings):
     silence_threshold_dbfs: float = -45.0
     normalize_audio: bool = True
 
+    # --- Text-to-speech ---
+    tts_engine: Literal["myanmartts", "none"] = "myanmartts"
+    tts_model_dir: Path = Path("models/freococo-MyanmarTTS")
+    # Flow-matching steps: 8 = fast (about real time on a laptop CPU), 12 = model default.
+    tts_steps: int = 8
+    tts_cfg: float = 3.0
+    tts_length_scale: float = 1.0  # > 1 speaks slower
+    tts_num_threads: int | None = None
+    tts_output_sample_rate: int = 22_050
+    tts_max_chars: int = 600
+    max_concurrent_syntheses: int = 1
+    tts_rate_limit_per_client_per_minute: int = 60
+
+    # --- Database ---
+    # Relative SQLite paths are resolved against backend/. Deployment: Supabase PostgreSQL URL.
+    database_url: str = "sqlite:///data/myetsi.db"
+
+    # --- Textbook retrieval (RAG, Phase 6) ---
+    embedding_engine: Literal["e5", "none"] = "e5"
+    embedding_model_dir: Path = Path("models/intfloat-multilingual-e5-small")
+    rag_enabled: bool = True
+    rag_top_k: int = 4
+    # Cosine similarity (e5) below which a passage is not considered relevant on its own.
+    rag_min_similarity: float = 0.79
+
+    # --- AI tutor (language model) ---
+    # Any OpenAI-compatible chat completions API. "none" disables the tutor (503).
+    llm_provider: Literal["openai_compatible", "none"] = "openai_compatible"
+    llm_base_url: str = "https://api.sea-lion.ai/v1"
+    llm_model: str = "aisingapore/Qwen-SEA-LION-v4.5-27B-IT"
+    llm_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = 60.0
+    llm_max_tokens: int = 800
+    llm_temperature: float = 0.3
+    # Extra provider-specific request fields (JSON). Default turns off Qwen-style "thinking":
+    # SEA-LION v4.5 otherwise spends most tokens reasoning in English before it answers.
+    llm_extra_body: dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": False}}
+
+    # Input limits for the tutor. History comes from the browser, so it is capped here.
+    tutor_max_question_chars: int = 1000
+    tutor_max_message_chars: int = 3000
+    tutor_max_history_messages: int = 8
+    tutor_max_history_chars: int = 6000
+    # Questions per minute. Global default = SEA-LION free limit (10/min for the whole app).
+    # 0 disables a limit.
+    tutor_rate_limit_per_client_per_minute: int = 5
+    tutor_rate_limit_global_per_minute: int = 10
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def split_origins(cls, value: object) -> object:
@@ -38,10 +86,10 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
-    @field_validator("asr_num_threads", mode="before")
+    @field_validator("asr_num_threads", "tts_num_threads", "llm_api_key", mode="before")
     @classmethod
     def empty_is_none(cls, value: object) -> object:
-        # `ASR_NUM_THREADS=` (blank, as in .env.example) means "use the default".
+        # A blank value (e.g. `ASR_NUM_THREADS=` in .env.example) means "not set".
         if isinstance(value, str) and not value.strip():
             return None
         return value
@@ -49,6 +97,34 @@ class Settings(BaseSettings):
     @property
     def asr_model_path(self) -> Path:
         path = self.asr_model_dir
+        return path if path.is_absolute() else BACKEND_DIR / path
+
+    @property
+    def embedding_model_path(self) -> Path:
+        path = self.embedding_model_dir
+        return path if path.is_absolute() else BACKEND_DIR / path
+
+    @property
+    def database_url_resolved(self) -> str:
+        """SQLite URLs with a relative path are made absolute (relative to backend/)."""
+        prefix = "sqlite:///"
+        if self.database_url.startswith(prefix) and not self.database_url.startswith(prefix + "/"):
+            path = Path(self.database_url[len(prefix) :])
+            if not path.is_absolute() and str(path) != ":memory:":
+                return prefix + (BACKEND_DIR / path).as_posix()
+        return self.database_url
+
+    @property
+    def database_path_dir(self) -> Path:
+        """Folder of the SQLite file (created on start); backend/ for other databases."""
+        url = self.database_url_resolved
+        if url.startswith("sqlite:///") and ":memory:" not in url:
+            return Path(url[len("sqlite:///") :]).parent
+        return BACKEND_DIR
+
+    @property
+    def tts_model_path(self) -> Path:
+        path = self.tts_model_dir
         return path if path.is_absolute() else BACKEND_DIR / path
 
 

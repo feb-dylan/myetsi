@@ -8,4 +8,8 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["slow: loads the real ASR model (skipped if weights are not downloaded)"]
+markers = ["slow: loads a real ASR or TTS model (skipped if weights are not downloaded)"]
+
+[tool.ruff.lint.per-file-ignores]
+# Alembic writes long lines in generated migrations.
+"migrations/versions/*" = ["E501"]

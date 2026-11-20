@@ -1,0 +1,46 @@
+{
+  "_note": "LLM candidates for scripts/evaluate_llm.py. Every endpoint is OpenAI-compatible. 'api_key_env' names a variable in backend/.env (never put keys here). 'min_interval_seconds' keeps us under the provider's free rate limit. Set 'enabled' to true to include a candidate. Model IDs for OpenRouter/Groq change often; check the provider's model list before enabling.",
+  "candidates": [
+    {
+      "id": "sealion-qwen-27b",
+      "label": "SEA-LION v4.5 27B (Qwen-based), SEA-LION free API",
+      "enabled": true,
+      "base_url": "https://api.sea-lion.ai/v1",
+      "model": "aisingapore/Qwen-SEA-LION-v4.5-27B-IT",
+      "api_key_env": "SEALION_API_KEY",
+      "min_interval_seconds": 6.5,
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "id": "gemma3-local",
+      "label": "Gemma 3 12B, local Ollama (quality reference only, not deployable on free hosting)",
+      "enabled": false,
+      "base_url": "http://localhost:11434/v1",
+      "model": "gemma3:12b",
+      "api_key_env": null,
+      "min_interval_seconds": 0
+    },
+    {
+      "id": "openrouter",
+      "label": "OpenRouter free model (set model ID before enabling)",
+      "enabled": false,
+      "base_url": "https://openrouter.ai/api/v1",
+      "model": "SET-ME:free",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "min_interval_seconds": 3.5
+    },
+    {
+      "id": "groq",
+      "label": "Groq (set model ID before enabling)",
+      "enabled": false,
+      "base_url": "https://api.groq.com/openai/v1",
+      "model": "SET-ME",
+      "api_key_env": "GROQ_API_KEY",
+      "min_interval_seconds": 2.5
+    }
+  ]
+}

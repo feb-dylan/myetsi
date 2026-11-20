@@ -1,10 +1,11 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { playEarcon } from '../../accessibility/earcons'
-import App from '../../App'
+import { LiveAnnouncer } from '../../accessibility/LiveAnnouncer'
+import { ShortcutHelp } from './ShortcutHelp'
+import { VoiceControls } from './VoiceControls'
 import { domError, installMediaMocks, uninstallMediaMocks } from '../../test/mediaMocks'
 
 vi.mock('../../accessibility/earcons', () => ({ playEarcon: vi.fn(() => Promise.resolve()) }))
@@ -20,9 +21,13 @@ const L = {
 
 function renderLearning() {
   return render(
-    <MemoryRouter initialEntries={['/learn']}>
-      <App />
-    </MemoryRouter>,
+    // Review mode (no onRecorded): record, play back, then Send. The Learning page uses the
+    // hands-free mode instead; LearningPage.test.tsx covers that.
+    <>
+      <LiveAnnouncer />
+      <VoiceControls />
+      <ShortcutHelp />
+    </>,
   )
 }
 
@@ -139,7 +144,12 @@ describe('VoiceControls', () => {
 
   it('transcribes the recording, shows the Burmese text and announces it', async () => {
     installMediaMocks()
-    const fetchMock = vi.fn(() => Promise.resolve(transcriptResponse('ဓာတ်ပုံဆိုတာဘာလဲ')))
+    // The tutor request stays pending, so the transcript announcement is the last one.
+    const fetchMock = vi.fn((url: string) =>
+      url === '/api/speech/transcribe'
+        ? Promise.resolve(transcriptResponse('ဓာတ်ပုံဆိုတာဘာလဲ'))
+        : new Promise<Response>(() => {}),
+    )
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     renderLearning()

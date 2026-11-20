@@ -25,13 +25,13 @@
     "steps": {
       "step1": "Press the Record button.",
       "step2": "Say your question in Burmese.",
-      "step3": "When you finish, press the Stop button.",
+      "step3": "When you finish, stay quiet for a moment. Recording stops and is sent automatically. (You can also press Stop.)",
       "step4": "Listen to the answer. You can play it again if you want."
     },
     "start": "Start learning"
   },
   "learning": {
-    "intro": "On this page you can ask your question by voice.",
+    "intro": "On this page you can ask the AI tutor by voice or by typing. Press Record and speak. When you stop talking for a moment, recording stops and your question is sent automatically. The answer is spoken aloud.",
     "controlsTitle": "Voice controls"
   },
   "notFound": {
@@ -58,7 +58,9 @@
       "paused": "Paused.",
       "ended": "Playback finished.",
       "sending": "Recognizing your speech. This can take a few seconds…",
-      "sent": "You said: {{text}}"
+      "sent": "You said: {{text}}",
+      "sentAsking": "You said: {{text}}. Asking the tutor…",
+      "autoSending": "Sending your question…"
     },
     "errors": {
       "permission_denied": "Microphone access is blocked. Allow it in your browser settings and try again.",
@@ -90,9 +92,95 @@
     "title": "Keyboard shortcuts",
     "intro": "These work from anywhere on this page.",
     "record": "Record or stop",
-    "play": "Play or pause the recording",
-    "replay": "Play from start",
+    "play": "Pause or resume the spoken answer",
+    "replay": "Play the answer again from the start",
     "send": "Send",
-    "stop": "Stop recording or playback"
+    "stop": "Stop recording, the spoken answer, or a pending question",
+    "latestAnswer": "Go to the latest answer"
+  },
+  "tutor": {
+    "subjectTitle": "Subject",
+    "gradeLabel": "Grade",
+    "grade": "Grade {{grade}}",
+    "subjectLabel": "Choose a subject",
+    "subjects": {
+      "myanmar": "Myanmar",
+      "english": "English",
+      "mathematics": "Mathematics",
+      "physics": "Physics",
+      "chemistry": "Chemistry",
+      "biology": "Biology"
+    },
+    "typedTitle": "Ask by typing",
+    "questionLabel": "Question",
+    "questionHint": "Press Enter to send. Press Shift and Enter for a new line. Type questions with English words here.",
+    "ask": "Ask",
+    "asking": "Waiting for the answer…",
+    "conversationTitle": "Conversation",
+    "emptyConversation": "No questions yet.",
+    "youLabel": "You",
+    "tutorLabel": "AI tutor",
+    "notVerified": "This answer is not checked against a textbook.",
+    "truncated": "The answer was too long and is not complete. Ask again to hear more.",
+    "newConversation": "Start a new conversation",
+    "status": {
+      "idle": "Ask a question by voice or by typing.",
+      "thinking": "The AI tutor is thinking. This can take about 30 seconds…",
+      "stillThinking": "The AI tutor is still thinking. Please wait…",
+      "answered": "Answer received. You can read it again in the conversation.",
+      "answerSpoken": "AI tutor's answer: {{answer}}",
+      "newConversation": "New conversation started.",
+      "noAnswerYet": "There is no answer yet.",
+      "transcribing": "Recognizing your speech…",
+      "heard": "You said: {{text}}. Asking the tutor…",
+      "answeredSpeaking": "Answer received. Playing it now.",
+      "audioFailed": "The spoken answer stopped. You can read the text in the conversation. Press Alt, Shift and L to go to the latest answer.",
+      "cancelled": "Question stopped."
+    },
+    "errors": {
+      "empty_question": "Please type a question.",
+      "question_too_long": "The question is too long. Please ask a shorter one.",
+      "unsupported_grade": "This grade is not supported yet.",
+      "unsupported_subject": "This subject is not supported yet.",
+      "invalid_request": "The question could not be sent. Start a new conversation and try again.",
+      "rate_limited": "You are asking very quickly. Wait a moment and ask again.",
+      "rate_limited_wait": "You are asking very quickly. Wait {{seconds}} seconds and ask again.",
+      "llm_rate_limited": "The AI tutor is busy. Wait a moment and ask again.",
+      "llm_rate_limited_wait": "The AI tutor is busy. Wait {{seconds}} seconds and ask again.",
+      "llm_unavailable": "The AI tutor is not available right now. Please try again later.",
+      "llm_timeout": "The AI tutor took too long to answer. Please ask again.",
+      "llm_failed": "No answer came from the AI tutor. Please ask again.",
+      "network": "Cannot reach the server. Check your internet connection and try again.",
+      "timeout": "The answer took too long. Please ask again."
+    },
+    "speakLabel": "Speak answers aloud (MyanmarTTS)",
+    "speakHint": "When off, your screen reader reads the answer.",
+    "ttsUnavailable": "Spoken answers are not available right now. Your screen reader will read the answer.",
+    "fromTextbook": "This answer is based on the textbook."
+  },
+  "session": {
+    "connecting": "Connecting to the server…",
+    "reconnecting": "The connection to the server was lost. Reconnecting…",
+    "reconnected": "Connected again. You can keep asking.",
+    "retryNow": "Reconnect now",
+    "reconnectingQuestionLost": "The connection was lost, so your question was not answered. Reconnecting… Ask again when connected."
+  },
+  "answerAudio": {
+    "title": "Spoken answer",
+    "play": "Play",
+    "pause": "Pause",
+    "resume": "Resume",
+    "playAgain": "Play again",
+    "repeat": "Play from start",
+    "stop": "Stop",
+    "state": {
+      "idle": "",
+      "waiting": "Preparing audio…",
+      "playing": "Playing the answer.",
+      "paused": "Paused.",
+      "stopped": "Stopped.",
+      "ended": "Answer finished.",
+      "blocked": "The answer could not start automatically. Press Play."
+    }
   }
 }

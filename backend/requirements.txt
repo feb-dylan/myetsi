@@ -4,6 +4,7 @@
 fastapi==0.164.0
 uvicorn[standard]==0.54.0
 pydantic-settings==2.16.3
+httpx==0.28.1
 
 # Speech-to-text (Phase 2)
 torch==2.15.0+cpu
@@ -12,3 +13,14 @@ av==19.0.2
 numpy==2.5.5
 safetensors==0.8.0
 huggingface_hub==2.4.0
+
+# Database (Phase 6): SQLite locally, Supabase PostgreSQL at deployment (add psycopg then)
+sqlalchemy==2.1.9
+alembic==1.20.1
+
+# Textbooks + retrieval (Phase 6)
+pypdfium2==5.15.2
+myanmartools==1.2.1
+tokenizers==0.23.3
+# Optional OCR for scanned PDFs: pip install pytesseract, plus the Tesseract program with
+# Burmese data ("mya"). Not required.

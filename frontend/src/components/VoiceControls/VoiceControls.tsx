@@ -5,7 +5,7 @@ import { announce, type Politeness } from '../../accessibility/announcements'
 import { playEarcon } from '../../accessibility/earcons'
 import { SHORTCUTS, useKeyboardShortcuts } from '../../accessibility/keyboard'
 import { useAudioPlayer, type PlayerState } from '../../hooks/useAudioPlayer'
-import { useAudioRecorder } from '../../hooks/useAudioRecorder'
+import { useAudioRecorder, type Recording } from '../../hooks/useAudioRecorder'
 import { ApiError, transcribeAudio } from '../../services/api'
 import { AudioPlayer, secondaryButton } from '../AudioPlayer/AudioPlayer'
 
@@ -34,6 +34,22 @@ function formatTime(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
+/** Hands-free mode: stop after this much silence once the student has spoken. */
+export const SILENCE_STOP_MS = 2_000
+
+interface VoiceControlsProps {
+  /** Called with the recognized Burmese text, e.g. to send it to the AI tutor. */
+  onTranscript?: (text: string) => void
+  /**
+   * Hands-free mode (learning session): the recording is handed over as soon as it stops,
+   * with no Play/Send step, and recording also stops after a pause in speech. The caller
+   * announces what happens next.
+   */
+  onRecorded?: (recording: Recording) => void
+  /** Called in the click/key handler just before recording starts (e.g. stop the answer). */
+  onRecordStart?: () => void
+}
+
 /**
  * The voice session controls.
  *
@@ -41,7 +57,12 @@ function formatTime(ms: number): string {
  * same button twice. Every state change is shown on screen AND announced via the live
  * region; recording start/stop also play earcons.
  */
-export function VoiceControls() {
+export function VoiceControls({
+  onTranscript,
+  onRecorded,
+  onRecordStart,
+}: VoiceControlsProps = {}) {
+  const handsFree = onRecorded !== undefined
   const { t } = useTranslation()
   const [sending, setSending] = useState(false)
   const [message, setMessage] = useState<Message>({ key: 'voice.status.idle' })
@@ -59,6 +80,7 @@ export function VoiceControls() {
   const recorder = useAudioRecorder({
     beforeStart: startCue,
     warnBeforeMs: WARN_BEFORE_LIMIT_MS,
+    silenceStopMs: handsFree ? SILENCE_STOP_MS : undefined,
     onRequesting: () => say({ key: 'voice.status.requesting' }),
     onStart: () => {
       setTranscript(null) // a new question replaces the previous transcript
@@ -68,6 +90,12 @@ export function VoiceControls() {
       say({ key: 'voice.status.timeWarning', params: { seconds: WARN_BEFORE_LIMIT_MS / 1000 } }),
     onStop: (recording, reason) => {
       void playEarcon('stop')
+      if (onRecorded) {
+        // Shown, not spoken: the page announces "recognizing your speech" right away.
+        say({ key: 'voice.status.autoSending', silent: true })
+        onRecorded(recording)
+        return
+      }
       say(
         reason === 'limit'
           ? { key: 'voice.status.limitReached', params: { seconds: recorder.maxDurationMs / 1000 } }
@@ -91,16 +119,18 @@ export function VoiceControls() {
   })
 
   const isRecording = recorder.status === 'recording'
-  const hasRecording = recorder.recording !== null && !isRecording
+  // In hands-free mode the recording is sent at once, so there is nothing to review.
+  const hasRecording = !handsFree && recorder.recording !== null && !isRecording
 
   const toggleRecording = useCallback(() => {
     if (recorder.status === 'recording') {
       recorder.stop()
     } else {
       player.reset() // never record while the previous recording is playing
+      onRecordStart?.()
       void recorder.start()
     }
-  }, [recorder, player])
+  }, [recorder, player, onRecordStart])
 
   const send = useCallback(async () => {
     const recording = recorder.recording
@@ -111,7 +141,12 @@ export function VoiceControls() {
     try {
       const result = await transcribeAudio(recording.blob)
       setTranscript(result.text)
-      say({ key: 'voice.status.sent', params: { text: result.text } })
+      // One combined announcement: two quick ones in a row would cut each other off.
+      say({
+        key: onTranscript ? 'voice.status.sentAsking' : 'voice.status.sent',
+        params: { text: result.text },
+      })
+      onTranscript?.(result.text)
     } catch (err) {
       void playEarcon('error')
       const code = err instanceof ApiError ? err.code : 'server'
@@ -119,7 +154,7 @@ export function VoiceControls() {
     } finally {
       setSending(false)
     }
-  }, [recorder.recording, recorder.status, sending, player, say])
+  }, [recorder.recording, recorder.status, sending, player, say, onTranscript])
 
   useKeyboardShortcuts([
     { code: 'KeyR', modifiers: 'alt+shift', handler: toggleRecording },

@@ -7,7 +7,8 @@
 const BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 export const API_ERROR_CODES = [
-  // From the backend (app/schemas/speech.py ErrorCode)
+  // From the backend (app/schemas/errors.py ErrorCode)
+  'invalid_request',
   'unsupported_type',
   'content_mismatch',
   'too_large',
@@ -18,9 +19,20 @@ export const API_ERROR_CODES = [
   'no_speech',
   'asr_unavailable',
   'transcription_failed',
+  'empty_question',
+  'question_too_long',
+  'unsupported_grade',
+  'unsupported_subject',
+  'rate_limited',
+  'llm_rate_limited',
+  'llm_unavailable',
+  'llm_timeout',
+  'llm_bad_response',
+  'llm_failed',
   // Client-side
   'network',
   'timeout',
+  'aborted',
   'server',
 ] as const
 
@@ -28,11 +40,14 @@ export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
 
 export class ApiError extends Error {
   readonly code: ApiErrorCode
+  /** From the Retry-After header on 429 responses. */
+  readonly retryAfterSeconds?: number
 
-  constructor(code: ApiErrorCode, message?: string) {
+  constructor(code: ApiErrorCode, message?: string, retryAfterSeconds?: number) {
     super(message ?? code)
     this.name = 'ApiError'
     this.code = code
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -62,27 +77,59 @@ async function readErrorCode(response: Response): Promise<ApiErrorCode> {
   return 'server'
 }
 
-/** POST a recording as the raw request body (decided: no multipart, never spooled to disk). */
-async function postAudio<T>(path: string, blob: Blob, timeoutMs: number): Promise<T> {
+function readRetryAfter(response: Response): number | undefined {
+  const seconds = Number(response.headers.get('Retry-After'))
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined
+}
+
+interface PostOptions {
+  timeoutMs: number
+  /** Cancels the request; it then rejects with code 'aborted'. */
+  signal?: AbortSignal
+}
+
+/** POST with a timeout and optional cancellation. Errors become ApiError with a stable code. */
+async function post<T>(
+  path: string,
+  body: BodyInit,
+  contentType: string,
+  { timeoutMs, signal }: PostOptions,
+): Promise<T> {
+  if (signal?.aborted) throw new ApiError('aborted')
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  let timedOut = false
+  const timer = window.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
+  const onAbort = () => controller.abort()
+  signal?.addEventListener('abort', onAbort)
 
   let response: Response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': blob.type || 'application/octet-stream' },
-      body: blob,
+      headers: { 'Content-Type': contentType },
+      body,
       signal: controller.signal,
     })
   } catch {
-    throw new ApiError(controller.signal.aborted ? 'timeout' : 'network')
+    if (timedOut) throw new ApiError('timeout')
+    throw new ApiError(controller.signal.aborted ? 'aborted' : 'network')
   } finally {
     window.clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
   }
 
-  if (!response.ok) throw new ApiError(await readErrorCode(response))
+  if (!response.ok) {
+    throw new ApiError(await readErrorCode(response), undefined, readRetryAfter(response))
+  }
   return (await response.json()) as T
+}
+
+/** POST a recording as the raw request body (decided: no multipart, never spooled to disk). */
+function postAudio<T>(path: string, blob: Blob, timeoutMs: number): Promise<T> {
+  return post<T>(path, blob, blob.type || 'application/octet-stream', { timeoutMs })
 }
 
 /**
@@ -94,4 +141,70 @@ export function transcribeAudio(
   { timeoutMs = 90_000 }: { timeoutMs?: number } = {},
 ): Promise<TranscriptionResult> {
   return postAudio<TranscriptionResult>('/api/speech/transcribe', blob, timeoutMs)
+}
+
+// --- AI tutor ---------------------------------------------------------------------------
+
+export const SUBJECT_IDS = [
+  'myanmar',
+  'english',
+  'mathematics',
+  'physics',
+  'chemistry',
+  'biology',
+] as const
+
+export type SubjectId = (typeof SUBJECT_IDS)[number]
+
+/** Grades the tutor supports (backend app/core/curriculum.py). Grade 12 only for now. */
+export const SUPPORTED_GRADES = [12] as const
+
+export type Grade = (typeof SUPPORTED_GRADES)[number]
+
+export interface HistoryMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface AskRequest {
+  question: string
+  grade: Grade
+  subject: SubjectId
+  conversation_id?: string
+  /** Earlier turns, oldest first. The backend keeps only the most recent ones. */
+  history: HistoryMessage[]
+}
+
+export interface AskResponse {
+  /** Burmese answer, plain text (no Markdown). */
+  answer: string
+  status: 'completed'
+  conversation_id: string | null
+  /** True only when textbook passages were used (Phase 6). */
+  grounded: boolean
+  sources: { textbook: string; chapter: string | null; page: number | null }[]
+  /** The answer was cut short at the length limit. */
+  truncated: boolean
+  model: string
+  latency_ms: number
+  prompt_version: string
+}
+
+/**
+ * Ask the AI tutor. Free hosted models can take 20+ seconds (plus a cold start on free
+ * hosting), so the timeout is generous.
+ */
+export async function askTutor(
+  request: AskRequest,
+  { timeoutMs = 90_000, signal }: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<AskResponse> {
+  const result = await post<AskResponse>(
+    '/api/ai/ask',
+    JSON.stringify(request),
+    'application/json',
+    { timeoutMs, signal },
+  )
+  // Never show or speak "undefined" if a proxy or an old backend answers something else.
+  if (typeof result?.answer !== 'string' || !result.answer.trim()) throw new ApiError('server')
+  return result
 }

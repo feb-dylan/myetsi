@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   domError,
@@ -7,7 +7,12 @@ import {
   installMediaMocks,
   uninstallMediaMocks,
 } from '../test/mediaMocks'
-import { mapGetUserMediaError, pickMimeType, useAudioRecorder } from './useAudioRecorder'
+import {
+  mapGetUserMediaError,
+  pickMimeType,
+  useAudioRecorder,
+  watchForSilence,
+} from './useAudioRecorder'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -193,5 +198,67 @@ describe('pickMimeType', () => {
 describe('mapGetUserMediaError', () => {
   it('handles non-Error values', () => {
     expect(mapGetUserMediaError('nope')).toBe('recording_failed')
+  })
+})
+
+describe('watchForSilence', () => {
+  class FakeAnalyser {
+    fftSize = 2048
+    level = 0
+    getFloatTimeDomainData(samples: Float32Array) {
+      samples.fill(this.level)
+    }
+  }
+  let analyser: FakeAnalyser
+  const close = vi.fn(() => Promise.resolve())
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    analyser = new FakeAnalyser()
+    vi.stubGlobal(
+      'AudioContext',
+      vi.fn(function () {
+        return {
+          createAnalyser: () => analyser,
+          createMediaStreamSource: () => ({ connect: vi.fn() }),
+          close,
+        }
+      }),
+    )
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const stream = {} as MediaStream
+
+  it('stops after the given silence once speech was heard', () => {
+    const onSilence = vi.fn()
+    const cleanup = watchForSilence(stream, 2000, onSilence)
+    analyser.level = 0.1 // about -20 dBFS: speech
+    vi.advanceTimersByTime(1500)
+    analyser.level = 0.0001 // about -80 dBFS: silence
+    vi.advanceTimersByTime(1900)
+    expect(onSilence).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(200)
+    expect(onSilence).toHaveBeenCalledTimes(1)
+    cleanup()
+    expect(close).toHaveBeenCalled()
+  })
+
+  it('never stops before the student has spoken', () => {
+    const onSilence = vi.fn()
+    watchForSilence(stream, 2000, onSilence)
+    analyser.level = 0
+    vi.advanceTimersByTime(30_000)
+    expect(onSilence).not.toHaveBeenCalled()
+  })
+
+  it('does nothing without Web Audio', () => {
+    vi.stubGlobal('AudioContext', undefined)
+    const cleanup = watchForSilence(stream, 2000, vi.fn())
+    expect(() => cleanup()).not.toThrow()
   })
 })

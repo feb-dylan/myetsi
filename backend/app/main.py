@@ -5,11 +5,23 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import speech
-from app.core.config import get_settings
+from app.api import conversation, session, speech
+from app.api.errors import validation_error_handler
+from app.core.config import Settings, get_settings
+from app.core.rate_limit import SlidingWindowLimiter
+from app.db.database import get_sessionmaker, session_scope
+from app.db.migrate import upgrade_to_head
+from app.db.seed import ensure_curriculum
+from app.services.ai_tutor import AITutorService, build_language_model
+from app.services.llm.base import LLMError
+from app.services.rag.embedder import build_embedder
 from app.services.speech_to_text import SpeechToTextService, build_recognizer
+from app.services.text_to_speech import TextToSpeechService, build_synthesizer
+from app.services.textbook_retrieval import TextbookRetrievalService
 
 logger = logging.getLogger("app")
 # Uvicorn configures only its own loggers; make app.* INFO logs (e.g. ASR load errors) visible.
@@ -22,8 +34,8 @@ if not logger.handlers:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Load the ASR model once at startup. If it fails, the API still runs and
-    /api/speech/transcribe answers 503 asr_unavailable (e.g. weights not downloaded)."""
+    """Load the models once at startup. If one fails, the API still runs and only that
+    feature answers 503 (e.g. weights not downloaded)."""
     settings = get_settings()
     app.state.stt = None
     if settings.asr_engine != "none":
@@ -32,13 +44,74 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             logger.info("ASR ready: %s", app.state.stt.recognizer.name)
         except Exception:
             logger.exception("ASR engine failed to load; transcription disabled")
-    yield
+
+    # Text-to-speech. Without it, answers are text only (read by the screen reader).
+    app.state.tts = None
+    if settings.tts_engine != "none":
+        try:
+            app.state.tts = TextToSpeechService(build_synthesizer(settings), settings)
+            logger.info("TTS ready: %s", app.state.tts.synthesizer.name)
+        except Exception:
+            logger.exception("TTS engine failed to load; answers will be text only")
+
+    # Database + textbook retrieval (Phase 6). Without them the tutor still answers, but
+    # every answer is marked as not checked against a textbook.
+    app.state.retrieval = None
+    if settings.rag_enabled:
+        try:
+            app.state.retrieval = await run_in_threadpool(build_retrieval, settings)
+        except Exception:
+            logger.exception("Textbook retrieval failed to start; answers are not grounded")
+
+    # AI tutor. If it is not configured (e.g. no LLM_API_KEY), the API still runs and the
+    # tutor endpoint answers 503 llm_unavailable.
+    app.state.tutor = None
+    if settings.llm_provider != "none":
+        try:
+            app.state.tutor = AITutorService(
+                build_language_model(settings), settings, app.state.retrieval
+            )
+            logger.info("AI tutor ready: %s", app.state.tutor.model.name)
+        except LLMError as exc:
+            logger.warning("AI tutor disabled: %s", exc.message)
+    try:
+        yield
+    finally:
+        if app.state.tutor is not None:
+            await app.state.tutor.aclose()
+
+
+def build_retrieval(settings: Settings) -> TextbookRetrievalService:
+    """Migrate the database, seed grades/subjects, load the embedder and the index."""
+    upgrade_to_head()
+    with session_scope() as session:
+        ensure_curriculum(session)
+    embedder = None
+    if settings.embedding_engine != "none":
+        try:
+            embedder = build_embedder(settings.embedding_engine, settings.embedding_model_path)
+            logger.info("Embeddings ready: %s", embedder.name)
+        except Exception:
+            logger.exception("Embedding model failed to load; keyword search only")
+    service = TextbookRetrievalService(
+        get_sessionmaker(),
+        embedder,
+        top_k=settings.rag_top_k,
+        min_similarity=settings.rag_min_similarity,
+    )
+    service.reload()
+    return service
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="MyETSI API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="MyETSI API", version="0.5.0", lifespan=lifespan)
     app.state.stt = None
+    app.state.tutor = None
+    app.state.tts = None
+    app.state.retrieval = None
+    app.state.tts_limiter = SlidingWindowLimiter(settings.tts_rate_limit_per_client_per_minute, 60)
+    app.state.tutor_limits = conversation.TutorLimits.from_settings(settings)
 
     app.add_middleware(
         CORSMiddleware,
@@ -48,7 +121,10 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.include_router(speech.router)
+    app.include_router(conversation.router)
+    app.include_router(session.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
