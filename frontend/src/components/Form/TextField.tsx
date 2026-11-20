@@ -67,7 +67,7 @@ export function ShowPassword({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="h-6 w-6"
+        className="h-6 w-6 shrink-0"
       />
       <label htmlFor={id} className="text-lg">
         {label}

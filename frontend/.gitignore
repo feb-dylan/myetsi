@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright (Phase 8)
+test-results
+playwright-report
+blob-report

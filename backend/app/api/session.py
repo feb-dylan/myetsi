@@ -34,7 +34,7 @@ Server -> client (every turn message carries "turn", so the client can drop stal
     {"type": "audio", "turn", "index", "total", "duration"}   followed by ONE binary WAV frame
     {"type": "audio_error", "turn", "index", "code"}   speech failed; the text answer stands
     {"type": "saved", "turn", "conversation_id"}   the question and answer were saved
-    {"type": "done", "turn"}
+    {"type": "done", "turn", "timings"}   timings: stage durations in ms (see TurnTimer)
     {"type": "cancelled", "turn"}
     {"type": "error", "turn", "code", "retry_after"?}
     {"type": "pong"}
@@ -49,7 +49,9 @@ never logged.
 import asyncio
 import json
 import logging
+import time
 import uuid
+from contextlib import contextmanager
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -129,6 +131,44 @@ ClientMessage = Annotated[
     Field(discriminator="type"),
 ]
 _parse_message = TypeAdapter(ClientMessage).validate_python
+
+
+class TurnTimer:
+    """Stage timings of one question (Phase 8.4), measured on the server.
+
+    asr_ms: speech recognition. tutor_ms: textbook search + language model.
+    answer_ms: from the start of the turn until the text answer was ready.
+    tts_ms: total speech synthesis time. first_audio_ms: until the first spoken sentence was
+    sent (what the student waits for). total_ms: the whole turn. audio_bytes: recording size.
+    """
+
+    def __init__(self, audio_bytes: int = 0):
+        self._start = time.perf_counter()
+        self._values: dict[str, float] = {"audio_bytes": audio_bytes} if audio_bytes else {}
+
+    def _elapsed_ms(self) -> int:
+        return round((time.perf_counter() - self._start) * 1000)
+
+    def mark(self, name: str, *, once: bool = False) -> None:
+        if once and name in self._values:
+            return
+        self._values[name] = self._elapsed_ms()
+
+    def add(self, name: str, value: float) -> None:
+        self._values[name] = self._values.get(name, 0) + value
+
+    @contextmanager
+    def stage(self, name: str):
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            self.add(name, (time.perf_counter() - started) * 1000)
+
+    def result(self) -> dict[str, float]:
+        return {
+            k: round(v, 1) if k == "audio_seconds" else round(v) for k, v in self._values.items()
+        }
 
 
 class TurnError(Exception):
@@ -395,16 +435,20 @@ class LearningSession:
         self, turn: int, question: str | None, audio: tuple[bytes, AudioFormat] | None
     ) -> None:
         stage = "transcribing" if audio else "thinking"
+        timer = TurnTimer(audio_bytes=len(audio[0]) if audio else 0)
         try:
             if audio is not None:
                 await self.send({"type": "status", "turn": turn, "stage": "transcribing"})
-                question = await self.transcribe(*audio)
+                with timer.stage("asr_ms"):
+                    question = await self.transcribe(*audio)
                 await self.send({"type": "transcript", "turn": turn, "text": question})
 
             stage = "thinking"
             await self.send({"type": "status", "turn": turn, "stage": "thinking"})
             assert question is not None
-            answer = await self.ask_tutor(question, spoken=audio is not None)
+            with timer.stage("tutor_ms"):  # textbook search + language model
+                answer = await self.ask_tutor(question, spoken=audio is not None)
+            timer.mark("answer_ms")
             self.history += [
                 ConversationTurn("user", question.strip()),
                 ConversationTurn("assistant", answer.answer),
@@ -431,8 +475,17 @@ class LearningSession:
             if tts and segments:
                 stage = "speaking"
                 await self.send({"type": "status", "turn": turn, "stage": "speaking"})
-                await self.speak(turn, tts, segments)
-            await self.send({"type": "done", "turn": turn})
+                await self.speak(turn, tts, segments, timer)
+            timer.mark("total_ms")
+            timings = timer.result()
+            # Numbers only, never the question or answer (privacy).
+            logger.info(
+                "session %s turn %d timings %s",
+                self.session_id,
+                turn,
+                " ".join(f"{k}={v}" for k, v in timings.items()),
+            )
+            await self.send({"type": "done", "turn": turn, "timings": timings})
         except asyncio.CancelledError:
             raise
         except TurnError as exc:
@@ -470,13 +523,23 @@ class LearningSession:
         except LLMError as exc:
             raise TurnError(exc.code) from exc
 
-    async def speak(self, turn: int, tts: TextToSpeechService, segments: list[str]) -> None:
+    async def speak(
+        self,
+        turn: int,
+        tts: TextToSpeechService,
+        segments: list[str],
+        timer: "TurnTimer | None" = None,
+    ) -> None:
         """Synthesize segment by segment and send each as soon as it is ready, so the
         browser can start playing the first sentence while the rest are generated."""
         total = len(segments)
         for index, segment in enumerate(segments):
             try:
-                result = await run_in_threadpool(tts.synthesize, segment)
+                if timer is not None:
+                    with timer.stage("tts_ms"):
+                        result = await run_in_threadpool(tts.synthesize, segment)
+                else:
+                    result = await run_in_threadpool(tts.synthesize, segment)
             except NothingToSayError:
                 continue
             except Exception:
@@ -500,6 +563,9 @@ class LearningSession:
                 },
                 binary=result.audio,
             )
+            if timer is not None:
+                timer.mark("first_audio_ms", once=True)
+                timer.add("audio_seconds", result.duration_seconds)
 
 
 @router.websocket(PATH)

@@ -65,7 +65,7 @@ function Checkbox({
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className="mt-1 h-6 w-6"
+        className="mt-1 h-6 w-6 shrink-0"
       />
       <div>
         <label htmlFor={id} className="text-lg font-bold">

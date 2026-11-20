@@ -148,6 +148,12 @@ def mean_pool(hidden: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tenso
 
 
 def load_encoder(weights: Path) -> BertEncoder:
-    model = BertEncoder()
-    model.load_state_dict(load_file(weights), strict=True)
+    """Build the model without random weights (meta device) and use the loaded tensors
+    directly (assign=True) instead of copying them. safetensors memory-maps the file, so the
+    250k-token word table (384 MB) is read from disk only where used: about +80 MB resident
+    instead of +455 MB (Phase 8 benchmark), with identical outputs."""
+    state = load_file(weights)
+    with torch.device("meta"):
+        model = BertEncoder()
+    model.load_state_dict(state, strict=True, assign=True)
     return model.eval()

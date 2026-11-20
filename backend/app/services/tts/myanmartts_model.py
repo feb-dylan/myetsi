@@ -753,9 +753,14 @@ class Vocos(nn.Module):
 # --- Loading ------------------------------------------------------------------------------
 
 
-def build_models() -> tuple[StableTTS, Vocos, LogMelSpectrogram]:
+def build_models(*, empty: bool = False) -> tuple[StableTTS, Vocos, LogMelSpectrogram]:
+    """`empty=True`: the TTS model and vocoder get no random weights (meta device); load
+    real ones with `load_state_dict(..., assign=True)`. Saves memory (Phase 8). The mel
+    front end has no weights and is always built normally."""
     mel_config = MelConfig()
-    tts = StableTTS(len(SYMBOLS), mel_config.n_mels, **asdict(ModelConfig()))
-    vocoder = Vocos(VocosConfig(), mel_config)
+    device = torch.device("meta") if empty else torch.device("cpu")
+    with device:
+        tts = StableTTS(len(SYMBOLS), mel_config.n_mels, **asdict(ModelConfig()))
+        vocoder = Vocos(VocosConfig(), mel_config)
     mel = LogMelSpectrogram(**asdict(mel_config))
     return tts, vocoder, mel

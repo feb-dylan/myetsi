@@ -1,4 +1,4 @@
-# MyETSI testing guide: Phases 3-7
+# MyETSI testing guide: Phases 3-8
 
 This guide covers how to start the app, run the automated tests, and check each phase by hand.
 Every manual check is done **the way a blind student uses the site**: keyboard only, with a
@@ -58,15 +58,22 @@ Open **http://localhost:5173/learn**.
 
 ```powershell
 cd C:\Users\paing\Desktop\Projects\myetsi\backend
-pytest                  # expect: 344 passed (includes the real ASR and TTS models)
+pytest                  # expect: 360 passed (includes the real ASR, TTS and e5 models)
 ruff check .
 
 cd ..\frontend
-npm test                # expect: 162 passed
+npm test                # expect: 180 passed (includes axe accessibility audits of every page)
 npm run typecheck
 npm run lint
 npm run build
+npm run test:e2e        # real Chromium, desktop + phone: expect 77 passed, 13 skipped (~2 min)
+                        # first time only: npx playwright install chromium
 ```
+
+The browser tests use a fake backend inside the browser, so no server needs to run and no AI
+quota is used. They check axe (with colour contrast), reflow at 400% zoom, 200% zoom with
+extra text spacing, tap-target sizes, visible keyboard focus, and keyboard-only journeys.
+Report: `frontend/playwright-report/index.html`.
 
 ---
 
@@ -179,6 +186,46 @@ checks. Use made-up usernames, never a real student's name.
 | 7.18 | Do 7.2 to 7.7 and 7.12 with **NVDA, monitor off**, and on Android with **TalkBack**. | Every field has its label and hint read. Errors are read when focus moves to them. Nothing needs a mouse. |
 | 7.19 | Guest check: sign out and use `/learn`. | Works exactly as before. The note says the conversation is not saved, with a Sign in link. |
 
+## Phase 8: Testing, accessibility and optimization
+
+**Automated (section 2):** functional tests for every feature, axe audits, real-browser
+accessibility checks, and stage timings on every question.
+
+**Evaluation scripts** (in `backend/`, with `.venv` active and `$env:PYTHONUTF8 = "1"`):
+
+| Script | What it measures | Needs |
+|---|---|---|
+| `python -m scripts.benchmark` (`--threads 2` = small server, `--llm` = also SEA-LION) | Time, CPU and memory per stage. Report: `eval_results/benchmark.md`. Summary: [PERFORMANCE.md](PERFORMANCE.md) | Models downloaded |
+| `python -m scripts.evaluate_asr` | Recognition accuracy (SER/CER) on real voices, grouped by speaker, speed, noise, device | Consented clips in `eval_data/` |
+| `python -m scripts.evaluate_asr_robustness` (`--noise-file classroom.wav`, `--synthetic`) | Accuracy with added noise (20/10/5 dB), faster/slower speech, quiet voice, phone audio | Clips, or `--synthetic` for a trend only |
+| `python -m scripts.evaluate_burmese` (`--tts` for WAVs) | Answers to `eval_burmese/questions.csv` (terms, English terms, numbers, maths, long, colloquial, must-not-invent). Automatic Unicode/Zawgyi/markup/speech checks + a rating sheet | SEA-LION key (about 20 requests) |
+| `python -m scripts.evaluate_tts` | Pronunciation of numbers, maths, acronyms, terms (listen) | Models |
+
+**Manual checks:**
+
+| # | What to do | What should happen |
+|---|---|---|
+| 8.1 | Record 10+ consented questions from 3+ speakers (different regions, fast and slow, a quiet and a noisy room, phone and laptop). Fill `eval_data/manifest.csv` and run `evaluate_asr` and `evaluate_asr_robustness`. | Note the SER per group. Compare with the synthetic trend below. |
+| 8.2 | Rate `eval_results/burmese_report.md` (native speaker): correctness, clarity, natural Burmese. Listen to the `--tts` WAVs. | Scores for each category; list wrong or unnatural answers. |
+| 8.3 | Browser zoom 200% and 400% (Ctrl +) on `/learn`, `/settings`, `/history`. | Nothing cut off, no sideways scrolling, focus ring visible. (Automated too; confirm by eye.) |
+| 8.4 | Windows High Contrast (Settings, Accessibility, Contrast themes) on `/learn`. | Buttons, focus ring and the status box stay visible. |
+| 8.5 | NVDA + Chrome and NVDA + Firefox, monitor off: steps 5.1-5.6 and 7.2-7.7. TalkBack + Chrome on Android: the same. | Every control named, every status change read, nothing needs sight. |
+| 8.6 | Sessions with visually impaired students: [USER_TESTING.md](USER_TESTING.md). | Problems listed by severity; fix blockers and majors first. |
+| 8.6b | On `/learn` choose **English** with "Speak answers aloud" on. | The screen reader announces the English tip. Press its button: spoken answers turn off, focus is on the checkbox, and the next answer is read by the screen reader, English words included. |
+| 8.7 | On the deployed server (Phase 9): watch the per-question `timings` log lines. | First sound and total times close to PERFORMANCE.md. |
+
+**Results so far (2026-11-20):**
+- Burmese answers (SEA-LION, 20 questions): 19 answered, 1 timed out (60 s). All 19 were Myanmar
+  Unicode (NFC), no Zawgyi, no Markdown, complete sentences. Both "must not invent" questions
+  were answered honestly. **4 of 19 contained English words the voice skips** (e.g. "slope",
+  "intercept"; the English-grammar answer). Decided: option (c), see Known limitations.
+- Recognition robustness (synthetic voice, trend only): clean 12% SER; added noise 23-28%;
+  faster/slower speech, quiet voice and phone audio roughly unchanged. **Background noise is
+  the main risk**: test with real noisy recordings.
+- Performance and memory: [PERFORMANCE.md](PERFORMANCE.md). Peak memory cut from 1.34 GB to 1.06 GB.
+- Fixed in Phase 8: checkboxes shrank to 13-21 px wide next to long labels (found by the
+  tap-size browser test).
+
 ---
 
 ## Acceptance criteria status
@@ -226,6 +273,18 @@ Status as of 2026-11-19. ✅ = verified automatically or live. 👤 = needs your
 - ⏳ Row Level Security: SQLite has none. Supabase RLS policies are added in Phase 9.
 - 👤 Steps 7.1 to 7.19, especially 7.18 with NVDA and TalkBack. Native-speaker review of the new Burmese strings.
 
+**Phase 8: Testing, accessibility, optimization** (2026-11-20)
+- ✅ 8.1 Functional: recording, recognition, AI answers, retrieval, synthesis, conversations and
+  accounts have automated tests (backend 360, frontend 180, browser 77).
+- ✅ 8.2 Keyboard-only journeys, 200%/400% zoom, phone and desktop sizes, contrast, tap sizes:
+  automated in a real browser. 👤 NVDA and TalkBack (8.5).
+- 🔶 8.3 Burmese: Unicode output, numbers, maths, terms, long questions checked on 20 live
+  answers; noise/speed trend measured. 👤 Real accents and noisy recordings (8.1); native
+  rating (8.2); pronunciation (evaluate_tts).
+- ✅ 8.4 Upload size, ASR, LLM, TTS, total time, memory and CPU measured; memory reduced 21%.
+  ⏳ Measurements on the deployed server (Phase 9).
+- 👤 8.5 User testing with visually impaired students: kit ready (USER_TESTING.md).
+
 ## Known limitations
 
 - **Speed:** a full answer takes about 8 to 25 seconds (SEA-LION) plus about 4 seconds to the first spoken sentence (CPU TTS).
@@ -236,6 +295,9 @@ Status as of 2026-11-19. ✅ = verified automatically or live. 👤 = needs your
 - **Speech recognition:** the ASR model cannot output English words. Type such questions instead.
 - **Accounts:** no email, so there is no "forgot password". A forgotten password currently means a new account (an admin reset is a possible later feature). Login limits are in memory, per server process.
 - **Saved titles:** a conversation's title is its first question, so a misheard voice question gives a misheard title.
+- **English words in spoken answers:** MyanmarTTS only speaks Myanmar script. Short acronyms are spelled (DNA), but longer English words are skipped, so a listener can miss key terms (4 of 19 test answers; English-subject answers especially). The text on screen and the screen reader still have them. Decided (option c): for the English subject the learning page tells students this and offers a button that turns spoken answers off so their screen reader reads the whole answer. Check with NVDA/TalkBack that the screen reader reads the English words correctly (8.5). Other subjects still lose longer English words in speech.
+- **Noisy rooms:** recognition errors roughly double with background noise, and the hands-free stop (2 s of silence) may not trigger when the room is never quiet. The Stop button and the 60-second limit still work.
+- **Memory:** about 1.1 GB with all local models; Render Free (512 MB) is too small (PERFORMANCE.md).
 - **Textbooks:** Zawgyi PDFs must be converted first. Scanned PDFs need Tesseract with Burmese data. Some PDFs extract Burmese text in the wrong order (font issues): check `textbooks add` output and a few answers.
 - **Streaming:** whole recordings are transcribed after you stop. The model has no streaming
   mode (plan 5.4: partial transcription is not possible with this model).

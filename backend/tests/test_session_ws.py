@@ -120,6 +120,30 @@ def test_audio_question_is_transcribed_first(setup):
     assert model.calls[0][-1].content == "ဓာတ်ပုံ"
 
 
+def test_done_reports_stage_timings(setup, caplog):
+    """Phase 8.4: every turn reports how long each stage took (numbers only)."""
+    client, _ = setup()
+    recording = encode(speechlike(1.2), 16_000, AudioFormat.WEBM)
+    with caplog.at_level("INFO", logger="app.api.session"):
+        with client.websocket_connect(PATH, headers=ORIGIN) as ws:
+            start(ws)
+            ws.send_json({"type": "ask_audio", "mime": "audio/webm;codecs=opus"})
+            ws.send_bytes(recording)
+            voice = receive_until(ws, "done")[-1]["timings"]
+            ws.send_json({"type": "ask_text", "question": "ရေ ဆိုတာ ဘာလဲ။"})
+            typed = receive_until(ws, "done")[-1]["timings"]
+
+    assert voice["audio_bytes"] == len(recording)
+    for key in ("asr_ms", "tutor_ms", "answer_ms", "tts_ms", "first_audio_ms", "total_ms"):
+        assert voice[key] >= 0, key
+    assert voice["answer_ms"] <= voice["first_audio_ms"] <= voice["total_ms"]
+    assert voice["audio_seconds"] == pytest.approx(0.4, abs=0.05)  # 2 segments x 0.2 s
+    assert "asr_ms" not in typed and "audio_bytes" not in typed
+    logged = [r.getMessage() for r in caplog.records if "timings" in r.getMessage()]
+    assert len(logged) == 2 and "total_ms=" in logged[0]
+    assert "ရေ" not in " ".join(logged)  # the question is never logged
+
+
 def test_follow_up_uses_session_history(setup):
     client, model = setup()
     with client.websocket_connect(PATH, headers=ORIGIN) as ws:

@@ -176,6 +176,9 @@
     "speakLabel": "Speak answers aloud (MyanmarTTS)",
     "speakHint": "When off, your screen reader reads the answer.",
     "ttsUnavailable": "Spoken answers are not available right now. Your screen reader will read the answer.",
+    "englishTip": "English lessons: the MyanmarTTS voice cannot say English words and skips them. To hear English answers in full, turn off spoken answers and let your screen reader read them.",
+    "englishTipButton": "Use my screen reader for answers",
+    "englishTipDone": "Spoken answers are off. Your screen reader will read the answers.",
     "fromTextbook": "This answer is based on the textbook."
   },
   "session": {

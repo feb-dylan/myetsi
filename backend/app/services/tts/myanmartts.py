@@ -64,12 +64,17 @@ class MyanmarTTSEngine(SpeechSynthesizer):
         self._seed = seed
         self._lock = threading.Lock()  # the RNG and model are shared; one synthesis at a time
 
-        tts, vocoder, mel = build_models()
+        # Models are built without random weights and take the loaded tensors as they are
+        # (assign=True): no second copy in memory (Phase 8 benchmark).
+        tts, vocoder, mel = build_models(empty=True)
         # Published weights are fp16; CPU inference needs float32.
         state = {k: v.float() for k, v in load_file(model_dir / "model_fp16.safetensors").items()}
-        tts.load_state_dict(state, strict=True)
+        tts.load_state_dict(state, strict=True, assign=True)
+        del state
         vocoder.load_state_dict(
-            torch.load(model_dir / "vocos.pt", map_location="cpu", weights_only=True), strict=True
+            torch.load(model_dir / "vocos.pt", map_location="cpu", weights_only=True, mmap=True),
+            strict=True,
+            assign=True,
         )
         self._tts = tts.eval()
         self._vocoder = vocoder.eval()

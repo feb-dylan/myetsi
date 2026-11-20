@@ -271,6 +271,39 @@ describe('Learning page: typed questions', () => {
   })
 })
 
+describe('Learning page: English subject', () => {
+  const tipButton = 'အင်္ဂလိပ်စာ အဖြေများကို screen reader ဖြင့် ဖတ်ရန်'
+
+  it('choosing English with spoken answers on announces the screen reader tip', async () => {
+    const user = userEvent.setup()
+    connect()
+    expect(screen.queryByTestId('english-tip')).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByRole('combobox', { name: L.subject }), 'english')
+    expect(screen.getByTestId('english-tip')).toHaveTextContent(/အင်္ဂလိပ် စကားလုံးများကို မဖတ်နိုင်/)
+    await waitFor(() => expect(polite()).toHaveTextContent(/အင်္ဂလိပ် စကားလုံးများကို မဖတ်နိုင်/))
+  })
+
+  it('the tip button turns spoken answers off and keeps focus on the setting', async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem(SUBJECT_STORAGE_KEY, 'english')
+    const { ws } = connect()
+    await user.click(screen.getByRole('button', { name: tipButton }))
+    const box = screen.getByRole('checkbox', { name: L.speak })
+    expect(box).not.toBeChecked()
+    expect(box).toHaveFocus()
+    expect(ws.lastMessage()).toEqual({ type: 'set_speak', speak: false })
+    expect(window.localStorage.getItem(SPEAK_STORAGE_KEY)).toBe('false')
+    expect(screen.queryByTestId('english-tip')).not.toBeInTheDocument()
+    await waitFor(() => expect(polite()).toHaveTextContent('အသံဖြင့် ဖွင့်ခြင်း ပိတ်ထားပါပြီ'))
+  })
+
+  it('no tip when spoken answers are off or unavailable', () => {
+    window.localStorage.setItem(SUBJECT_STORAGE_KEY, 'english')
+    connect({ ...READY, tts: false })
+    expect(screen.queryByTestId('english-tip')).not.toBeInTheDocument()
+  })
+})
+
 describe('Learning page: spoken answers', () => {
   const wav = () => new Blob([new Uint8Array([82, 73, 70, 70])], { type: 'audio/wav' })
 

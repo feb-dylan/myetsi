@@ -104,6 +104,7 @@ export function LearningPage() {
   const [speak, setSpeak] = useState(() => readStorage(SPEAK_STORAGE_KEY) !== 'false')
   const [status, setStatus] = useState<StatusMessage>({ key: 'session.connecting' })
   const latestAnswerRef = useRef<HTMLDivElement>(null)
+  const speakBoxRef = useRef<HTMLInputElement>(null)
   const stillThinkingRef = useRef<number | undefined>(undefined)
   /** Voice questions: "You said … asking the tutor" already covers the thinking stage. */
   const heardRef = useRef(false)
@@ -219,9 +220,14 @@ export function LearningPage() {
     [session],
   )
 
+  const ttsAvailable = session.capabilities?.tts !== false
+  /** The Burmese voice skips English words, so English answers are best read by the screen reader. */
+  const showEnglishTip = subject === 'english' && speak && ttsAvailable
+
   function changeSubject(next: SubjectId) {
     setSubject(next)
     rememberSubject(next)
+    if (next === 'english' && speak && ttsAvailable) announce(t('tutor.englishTip'))
   }
 
   function changeSpeak(next: boolean) {
@@ -236,6 +242,13 @@ export function LearningPage() {
           // Not critical: it still applies on this device.
         })
     }
+  }
+
+  function readWithScreenReader() {
+    changeSpeak(false)
+    // The tip (and this button) disappears: keep focus on the setting it changed.
+    speakBoxRef.current?.focus()
+    announce(t('tutor.englishTipDone'))
   }
 
   function newConversation() {
@@ -275,7 +288,6 @@ export function LearningPage() {
   ])
 
   const isError = status.politeness === 'assertive'
-  const ttsAvailable = session.capabilities?.tts !== false
   const showAudioControls = audio.hasAudio || audio.state === 'waiting'
   const caps = session.capabilities
 
@@ -326,12 +338,13 @@ export function LearningPage() {
         <SubjectPicker grade={GRADE} subject={subject} onSubjectChange={changeSubject} />
         <div className="mt-4 flex items-start gap-3">
           <input
+            ref={speakBoxRef}
             id="speak-answers"
             type="checkbox"
             checked={speak}
             onChange={(event) => changeSpeak(event.target.checked)}
             aria-describedby="speak-answers-hint"
-            className="mt-1 h-6 w-6"
+            className="mt-1 h-6 w-6 shrink-0"
           />
           <div>
             <label htmlFor="speak-answers" className="text-lg font-bold">
@@ -342,6 +355,21 @@ export function LearningPage() {
             </p>
           </div>
         </div>
+        {showEnglishTip && (
+          <div
+            data-testid="english-tip"
+            className="mt-4 rounded-lg border-2 border-blue-800 bg-blue-50 p-4 text-blue-950"
+          >
+            <p className="text-base">{t('tutor.englishTip')}</p>
+            <button
+              type="button"
+              onClick={readWithScreenReader}
+              className={`${secondaryButton} mt-3`}
+            >
+              {t('tutor.englishTipButton')}
+            </button>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="voice-controls" className="mt-8">
