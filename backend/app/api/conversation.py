@@ -1,7 +1,8 @@
 """AI tutor endpoints.
 
-The server is stateless: the browser keeps the conversation and sends recent turns with each
-question. Questions and answers are never logged or stored.
+The browser keeps the conversation and sends recent turns with each question. For guests
+nothing is stored; signed-in students with "Save my history" on get the question and answer
+saved as text (Phase 7). Questions and answers are never logged.
 """
 
 import logging
@@ -9,7 +10,9 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 
+from app.api.auth import optional_account
 from app.api.errors import api_error, error_responses
 from app.core.config import Settings
 from app.core.curriculum import SUBJECTS, SUPPORTED_GRADES
@@ -21,6 +24,7 @@ from app.schemas.conversation import (
     Source,
     SubjectInfo,
 )
+from app.services.accounts import AccountInfo
 from app.services.ai_tutor import AITutorService, ConversationTurn, TutorInputError
 from app.services.llm.base import (
     LLMError,
@@ -95,8 +99,12 @@ async def ask(
     body: AskRequest,
     request: Request,
     tutor: Annotated[AITutorService, Depends(get_tutor)],
+    account: Annotated[AccountInfo | None, Depends(optional_account)],
 ) -> AskResponse:
-    """Burmese question (+ grade, subject, recent history) -> Burmese answer."""
+    """Burmese question (+ grade, subject, recent history) -> Burmese answer.
+
+    Signed-in students with "Save my history" on also get the question and answer saved
+    (`saved: true`); `conversation_id` is then the saved conversation's id."""
     enforce_rate_limits(request)
     history = [ConversationTurn(m.role, m.content) for m in body.history]
     try:
@@ -122,14 +130,36 @@ async def ask(
         logger.exception("tutor failed")
         raise api_error(500, "llm_failed", "The AI tutor failed.") from exc
 
+    sources = [Source(textbook=s.textbook, chapter=s.chapter, page=s.page) for s in result.sources]
+    conversation_id = body.conversation_id
+    saved_id = None
+    store = getattr(request.app.state, "history", None)
+    if account is not None and store is not None:
+        try:
+            saved_id = await run_in_threadpool(
+                store.record_exchange,
+                account.id,
+                body.conversation_id,
+                grade=body.grade,
+                subject=body.subject,
+                question=body.question,
+                spoken=body.spoken,
+                answer=result.answer,
+                grounded=result.grounded,
+                sources=[s.model_dump() for s in sources],
+            )
+        except Exception:  # saving must never cost the student their answer
+            logger.exception("saving history failed")
+    if saved_id is not None:
+        conversation_id = saved_id
+
     return AskResponse(
         answer=result.answer,
         status="completed",
-        conversation_id=body.conversation_id,
+        saved=saved_id is not None,
+        conversation_id=conversation_id,
         grounded=result.grounded,
-        sources=[
-            Source(textbook=s.textbook, chapter=s.chapter, page=s.page) for s in result.sources
-        ],
+        sources=sources,
         truncated=result.truncated,
         model=result.model,
         latency_ms=result.latency_ms,

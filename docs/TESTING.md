@@ -1,4 +1,4 @@
-# MyETSI testing guide: Phases 3-6
+# MyETSI testing guide: Phases 3-7
 
 This guide covers how to start the app, run the automated tests, and check each phase by hand.
 Every manual check is done **the way a blind student uses the site**: keyboard only, with a
@@ -58,11 +58,11 @@ Open **http://localhost:5173/learn**.
 
 ```powershell
 cd C:\Users\paing\Desktop\Projects\myetsi\backend
-pytest                  # expect: 262 passed (includes the real ASR and TTS models)
+pytest                  # expect: 344 passed (includes the real ASR and TTS models)
 ruff check .
 
 cd ..\frontend
-npm test                # expect: 128 passed
+npm test                # expect: 162 passed
 npm run typecheck
 npm run lint
 npm run build
@@ -152,6 +152,33 @@ python -m scripts.textbooks add content\biology12.pdf --grade 12 --subject biolo
 | 6.8 | While the server runs, add or delete a textbook. Wait 30 s. | `http://localhost:8000/api/ai/curriculum` shows the change, with no restart needed. |
 | 6.9 | Write 20+ of your own questions with their correct page into a CSV (see `backend/eval_retrieval/sample_questions.csv`) and run `python -m scripts.evaluate_retrieval <csv>`. | Shows how often the right page is found. If "not found" questions still get passages, raise `RAG_MIN_SIMILARITY` slightly (e.g. 0.81). The tutor's own check catches most of these anyway. |
 
+## Phase 7: Student accounts and learning history
+
+Use **two browsers** (for example Chrome and a Firefox private window) for the two-student
+checks. Use made-up usernames, never a real student's name.
+
+| # | What to do | What should happen |
+|---|---|---|
+| 7.1 | Open `/` as a guest and Tab through the header. | After Home and Learn by voice come **Sign in** and **Create account**. |
+| 7.2 | **Create account**: type username `ab`, any password, press **Create account**. | Focus moves to **Username** and the screen reader reads the error ("3 to 32 English letters…") with the field. |
+| 7.3 | Try password `12345678`, then `aung_test` as username and password. | "Too easy to guess", then "must be different from the username", read on the **Password** field. |
+| 7.4 | Create `test_student_1` with password `rain falls in june` and a Burmese name. Turn on **Show password** once to check it. | You land on the learning page, hear "Welcome, …. You are signed in." Under the intro: "Your questions and answers are saved… Voice recordings are never saved." The header now has **My history**, **Settings**, **Sign out**. |
+| 7.5 | Ask two questions (one typed, one by voice). Open **My history**. | One conversation, titled with your first question. Its link is followed by "Biology. 2 questions. Last used …" (Burmese digits in Burmese). **Study sessions** shows one session with 2 questions. |
+| 7.6 | Open the conversation. | Both questions and answers are there, with "based on the textbook" notes where they applied. |
+| 7.7 | Press **Continue this conversation** and ask a follow-up. | The learning page shows the earlier questions. The tutor answers in context. In **My history** it is still **one** conversation, now with 3 questions. |
+| 7.8 | Restart the backend, reload `/learn`. | Still signed in (the login lasts 30 days). |
+| 7.9 | **Settings**: usual subject **Physics**, turn **sound cues** off, **Save settings**. | "Settings saved." Record: no beeps. Reload `/learn`: Physics is selected. |
+| 7.10 | **Settings**: language **English**, Save. | The whole site switches to English and `<html lang>` is `en`. Switch back. |
+| 7.11 | **Settings**: turn **Save my questions and answers** off, Save. Ask a question. | The learning page says "Saving your history is turned off." The question does not appear in My history. Turn it back on. |
+| 7.12 | Delete a conversation: press **Delete**, then **Cancel**, then **Delete** and **Yes, delete**. | The question gets focus and is read. Cancel puts focus back on Delete and says nothing was deleted. Yes: "The conversation was deleted." and you are back on My history. |
+| 7.13 | In browser B sign in as the same student. In browser A, **Change password**. | A: "Your password was changed…". B: the next page load shows you as signed out. Signing in with the old password fails. |
+| 7.14 | Enter a wrong password 5 times on **Sign in**. | The 6th try says "Too many attempts. Please wait … seconds." Other students can still sign in. |
+| 7.15 | Browser B: create `test_student_2`. Copy a conversation URL (`/history/<id>`) from student 1 into browser B. | "This conversation was not found." Student 2's history is empty. |
+| 7.16 | **Sign out**. | "You have signed out." The header shows Sign in again. The learning page's conversation is cleared (shared computers). |
+| 7.17 | **Settings → Delete account**: enter the password, **Delete my account**, **Yes, delete**. | "Your account was deleted." You are on Home as a guest and cannot sign in with that username any more. |
+| 7.18 | Do 7.2 to 7.7 and 7.12 with **NVDA, monitor off**, and on Android with **TalkBack**. | Every field has its label and hint read. Errors are read when focus moves to them. Nothing needs a mouse. |
+| 7.19 | Guest check: sign out and use `/learn`. | Works exactly as before. The note says the conversation is not saved, with a Sign in link. |
+
 ---
 
 ## Acceptance criteria status
@@ -187,6 +214,18 @@ Status as of 2026-11-19. ✅ = verified automatically or live. 👤 = needs your
 - ✅ Missing information is handled honestly ("not found in the textbook"; no invented references).
 - 👤 Real Grade 12 textbooks: add them and run 6.9 with your own questions.
 
+**Phase 7: Accounts and history** (status as of 2026-11-20)
+- ✅ Registration, login, logout (username + password; Argon2id; httpOnly cookie).
+- ✅ Profile management: name, grade, usual subject, language. Grade is Grade 12 only for now.
+- ✅ Conversation history saved automatically (WebSocket and REST), reviewable, continuable, deletable.
+- ✅ Learning session history (subject, time, number of questions; only sessions with questions).
+- ✅ Accessibility preferences: speak answers, sound cues, language. Applied on every device after sign-in.
+- ✅ Authorization: every query is scoped to the signed-in student; another student's id gives 404 (automated tests).
+- ✅ Input validation, rate limiting (logins, sign-ups, password checks), cross-site request protection (Origin check + SameSite).
+- ✅ No raw voice recordings are stored (no column for them); "Save my history" can be turned off; history and account can be deleted.
+- ⏳ Row Level Security: SQLite has none. Supabase RLS policies are added in Phase 9.
+- 👤 Steps 7.1 to 7.19, especially 7.18 with NVDA and TalkBack. Native-speaker review of the new Burmese strings.
+
 ## Known limitations
 
 - **Speed:** a full answer takes about 8 to 25 seconds (SEA-LION) plus about 4 seconds to the first spoken sentence (CPU TTS).
@@ -195,6 +234,8 @@ Status as of 2026-11-19. ✅ = verified automatically or live. 👤 = needs your
 - **TTS:** English words other than short acronyms are not spoken (they stay on screen). Letter
   names (DNA → ဒီအန်အေ) need native-speaker review.
 - **Speech recognition:** the ASR model cannot output English words. Type such questions instead.
+- **Accounts:** no email, so there is no "forgot password". A forgotten password currently means a new account (an admin reset is a possible later feature). Login limits are in memory, per server process.
+- **Saved titles:** a conversation's title is its first question, so a misheard voice question gives a misheard title.
 - **Textbooks:** Zawgyi PDFs must be converted first. Scanned PDFs need Tesseract with Burmese data. Some PDFs extract Burmese text in the wrong order (font issues): check `textbooks add` output and a few answers.
 - **Streaming:** whole recordings are transcribed after you stop. The model has no streaming
   mode (plan 5.4: partial transcription is not possible with this model).

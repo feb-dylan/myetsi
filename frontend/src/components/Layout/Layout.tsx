@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
+import { announce } from '../../accessibility/announcements'
 import { LiveAnnouncer } from '../../accessibility/LiveAnnouncer'
+import { useAuth } from '../../auth/authContext'
 
 export const MAIN_CONTENT_ID = 'main-content'
 
@@ -10,6 +12,19 @@ const NAV_ITEMS = [
   { to: '/', key: 'nav.home' },
   { to: '/learn', key: 'nav.learning' },
 ] as const
+
+const SIGNED_IN_ITEMS = [
+  { to: '/history', key: 'nav.history' },
+  { to: '/settings', key: 'nav.settings' },
+] as const
+
+const GUEST_ITEMS = [
+  { to: '/login', key: 'nav.signIn' },
+  { to: '/register', key: 'nav.register' },
+] as const
+
+const navLinkClass =
+  'touch-target inline-flex items-center rounded px-3 text-lg underline-offset-4 hover:underline aria-[current=page]:font-bold aria-[current=page]:underline'
 
 /** Moves focus to the new page's <h1> after client-side navigation (not on first load). */
 function useFocusOnRouteChange(mainRef: React.RefObject<HTMLElement | null>) {
@@ -27,8 +42,20 @@ function useFocusOnRouteChange(mainRef: React.RefObject<HTMLElement | null>) {
 
 export function Layout() {
   const { t } = useTranslation()
+  const auth = useAuth()
+  const navigate = useNavigate()
   const mainRef = useRef<HTMLElement>(null)
   useFocusOnRouteChange(mainRef)
+
+  async function signOut() {
+    await auth.signOut()
+    announce(t('account.signedOut'))
+    void navigate('/')
+  }
+
+  // Account links appear once we know whether a student is signed in (no flicker).
+  const accountItems =
+    auth.status === 'signedIn' ? SIGNED_IN_ITEMS : auth.status === 'guest' ? GUEST_ITEMS : []
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -44,18 +71,21 @@ export function Layout() {
           <span className="text-xl font-bold">{t('app.name')}</span>
           <nav aria-label={t('nav.label')}>
             <ul className="flex flex-wrap gap-2">
-              {NAV_ITEMS.map(({ to, key }) => (
+              {[...NAV_ITEMS, ...accountItems].map(({ to, key }) => (
                 <li key={to}>
                   {/* NavLink sets aria-current="page" on the active link automatically. */}
-                  <NavLink
-                    to={to}
-                    end
-                    className="touch-target inline-flex items-center rounded px-3 text-lg underline-offset-4 hover:underline aria-[current=page]:font-bold aria-[current=page]:underline"
-                  >
+                  <NavLink to={to} end className={navLinkClass}>
                     {t(key)}
                   </NavLink>
                 </li>
               ))}
+              {auth.status === 'signedIn' && (
+                <li>
+                  <button type="button" onClick={() => void signOut()} className={navLinkClass}>
+                    {t('nav.signOut')}
+                  </button>
+                </li>
+              )}
             </ul>
           </nav>
         </div>

@@ -14,5 +14,13 @@ def uuid_pk() -> Mapped[uuid.UUID]:
     return mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
 
 
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
 def created_at() -> Mapped[datetime]:
-    return mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    return mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+def updated_at() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

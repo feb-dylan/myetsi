@@ -8,6 +8,9 @@ Client -> server
     {"type": "start", "grade": 12, "subject": "biology", "history": [...]}
         Must come first. `history` (optional) restores a conversation after a reconnect:
         the browser keeps it in sessionStorage.
+        `conversation_id` (optional, signed-in students): keep adding to this saved
+        conversation (after a reconnect, or "continue" from the history page). Ignored if it
+        is not this student's.
         `speak` (optional, default true): false = text answers only, no speech synthesis
         (e.g. the student prefers their own screen reader voice).
     {"type": "set_subject", "subject": "physics"}
@@ -21,20 +24,26 @@ Client -> server
     {"type": "ping"}
 
 Server -> client (every turn message carries "turn", so the client can drop stale ones)
-    {"type": "ready", "session_id", "asr", "tts", "tutor"}
+    {"type": "ready", "session_id", "asr", "tts", "tutor", "signed_in", "saving",
+     "conversation_id"}
+        `saving`: this student's questions and answers are saved (signed in and "Save my
+        history" on). `conversation_id`: the saved conversation being continued, or null.
     {"type": "status", "turn", "stage": "transcribing" | "thinking" | "speaking"}
     {"type": "transcript", "turn", "text"}
     {"type": "answer", "turn", "answer", "truncated", "grounded", "segments"}
     {"type": "audio", "turn", "index", "total", "duration"}   followed by ONE binary WAV frame
     {"type": "audio_error", "turn", "index", "code"}   speech failed; the text answer stands
+    {"type": "saved", "turn", "conversation_id"}   the question and answer were saved
     {"type": "done", "turn"}
     {"type": "cancelled", "turn"}
     {"type": "error", "turn", "code", "retry_after"?}
     {"type": "pong"}
 
-A new question while a turn is running cancels that turn (interrupt). The server keeps the
-history only for the life of the connection; nothing is stored. Audio, questions and answers
-are never logged.
+A new question while a turn is running cancels that turn (interrupt). For guests the server
+keeps the history only for the life of the connection; nothing is stored. Signed-in students
+(login cookie, Phase 7) with "Save my history" on get each question and answer saved as text
+and a study session recorded; recordings are never stored. Audio, questions and answers are
+never logged.
 """
 
 import asyncio
@@ -52,8 +61,10 @@ from app.core.config import Settings, get_settings
 from app.core.curriculum import SUPPORTED_GRADES, SubjectId
 from app.core.rate_limit import client_key
 from app.schemas.conversation import MAX_HISTORY_ITEMS, MAX_MESSAGE_CHARS, HistoryMessage
+from app.services.accounts import AccountInfo
 from app.services.ai_tutor import AITutorService, ConversationTurn, TutorInputError
 from app.services.audio_processor import AudioError
+from app.services.history import HistoryService
 from app.services.llm.base import LLMError, LLMRateLimitedError
 from app.services.speech_to_text import SpeechToTextService
 from app.services.text_to_speech import NothingToSayError, TextToSpeechService
@@ -79,6 +90,7 @@ class StartMessage(BaseModel):
     subject: SubjectId
     history: list[HistoryMessage] = Field(default_factory=list, max_length=MAX_HISTORY_ITEMS)
     speak: bool = True
+    conversation_id: uuid.UUID | None = None
 
 
 class SetSpeakMessage(BaseModel):
@@ -130,8 +142,16 @@ class TurnError(Exception):
 
 
 class LearningSession:
-    def __init__(self, ws: WebSocket, settings: Settings):
+    def __init__(self, ws: WebSocket, settings: Settings, account: AccountInfo | None = None):
         self.ws = ws
+        self.account = account
+        # Saved history (Phase 7): only for signed-in students.
+        self.store: HistoryService | None = (
+            getattr(ws.app.state, "history", None) if account else None
+        )
+        self.saving = False
+        self.conversation_id: uuid.UUID | None = None
+        self.study_id: uuid.UUID | None = None
         self.settings = settings
         self.state = ws.app.state
         self.session_id = uuid.uuid4().hex[:12]
@@ -188,7 +208,56 @@ class LearningSession:
         finally:
             self.closed = True
             await self.cancel_turn(notify=False)
+            await self.end_study()
             logger.info("session %s closed after %d turns", self.session_id, self.turn)
+
+    # -- saved history (signed-in students) --
+
+    async def _store_call(self, method, *args, **kwargs):
+        """Run a history-store call off the event loop. Saving must never break the
+        learning session: failures are logged (without content) and ignored."""
+        if self.store is None or self.account is None:
+            return None
+        try:
+            return await run_in_threadpool(method, self.account.id, *args, **kwargs)
+        except Exception:
+            logger.exception("session %s: saving history failed", self.session_id)
+            return None
+
+    async def end_study(self) -> None:
+        """Close the current study session. The next saved question opens a new one, so
+        visits (and reconnects) without questions leave no empty sessions behind."""
+        study_id, self.study_id = self.study_id, None
+        if self.store is not None and study_id is not None:
+            await self._store_call(self.store.end_study_session, study_id)
+
+    async def save_exchange(self, turn: int, question: str, spoken: bool, answer) -> None:
+        if self.store is None or not self.saving:
+            return
+        conversation_id = await self._store_call(
+            self.store.record_exchange,
+            self.conversation_id,
+            grade=self.grade,
+            subject=self.subject,
+            question=question,
+            spoken=spoken,
+            answer=answer.answer,
+            grounded=answer.grounded,
+            sources=[
+                {"textbook": s.textbook, "chapter": s.chapter, "page": s.page}
+                for s in answer.sources
+            ],
+        )
+        if conversation_id is None:  # failed, or saving was turned off in Settings
+            return
+        self.conversation_id = conversation_id
+        if self.study_id is None:  # first saved question of this subject on this connection
+            self.study_id = await self._store_call(
+                self.store.start_study_session, self.grade, self.subject
+            )
+        if self.study_id is not None:
+            await self._store_call(self.store.count_question, self.study_id)
+        await self.send({"type": "saved", "turn": turn, "conversation_id": str(conversation_id)})
 
     async def on_text(self, raw: str) -> None:
         if len(raw.encode("utf-8")) > MAX_TEXT_FRAME_BYTES:
@@ -215,7 +284,10 @@ class LearningSession:
             self.speak_answers = message.speak
             await self.send({"type": "speak", "speak": self.speak_answers})
         elif isinstance(message, SetSubjectMessage):
+            changed = message.subject != self.subject
             self.subject = message.subject
+            if changed:
+                await self.end_study()  # the next question starts a session for the new subject
             await self.send({"type": "subject", "subject": self.subject})
         elif isinstance(message, AskTextMessage):
             self.awaiting_audio = None
@@ -232,6 +304,7 @@ class LearningSession:
         elif message.type == "reset":
             await self.cancel_turn(notify=False)
             self.history = []
+            self.conversation_id = None  # the next answer starts a new saved conversation
             await self.send({"type": "reset"})
 
     async def on_start(self, message: StartMessage) -> None:
@@ -244,6 +317,14 @@ class LearningSession:
         self.history = [
             ConversationTurn(m.role, m.content) for m in message.history if m.content.strip()
         ][-MAX_SESSION_HISTORY:]
+        if self.store is not None:
+            self.saving = bool(await self._store_call(self.store.saving_enabled))
+            requested = message.conversation_id
+            owned = requested is not None and bool(
+                await self._store_call(self.store.owns, requested)
+            )
+            self.conversation_id = requested if owned else None
+            await self.end_study()  # a repeated `start` closes any open study session
         self.started = True
         await self.send(
             {
@@ -253,6 +334,9 @@ class LearningSession:
                 "tts": self.state.tts is not None,
                 "tutor": self.state.tutor is not None,
                 "max_audio_bytes": self.settings.max_upload_bytes,
+                "signed_in": self.account is not None,
+                "saving": self.saving,
+                "conversation_id": str(self.conversation_id) if self.conversation_id else None,
             }
         )
 
@@ -343,6 +427,7 @@ class LearningSession:
                     "segments": len(segments),
                 }
             )
+            await self.save_exchange(turn, question, audio is not None, answer)
             if tts and segments:
                 stage = "speaking"
                 await self.send({"type": "status", "turn": turn, "stage": "speaking"})
@@ -427,4 +512,13 @@ async def learning_session(ws: WebSocket) -> None:
         await ws.close(code=1008, reason="origin not allowed")
         return
     await ws.accept()
-    await LearningSession(ws, settings).run()
+    # Signed in? The login cookie comes with the WebSocket handshake (same site).
+    account = None
+    auth = getattr(ws.app.state, "auth", None)
+    if auth is not None:
+        token = ws.cookies.get(ws.app.state.auth_policy.cookie_name)
+        try:
+            account = await run_in_threadpool(auth.account_for_token, token)
+        except Exception:
+            logger.exception("could not check the login; continuing as a guest")
+    await LearningSession(ws, settings, account).run()

@@ -29,6 +29,20 @@ export const API_ERROR_CODES = [
   'llm_timeout',
   'llm_bad_response',
   'llm_failed',
+  // Student accounts (Phase 7)
+  'invalid_username',
+  'username_taken',
+  'password_too_short',
+  'password_too_long',
+  'password_too_common',
+  'password_same_as_username',
+  'invalid_display_name',
+  'invalid_credentials',
+  'not_authenticated',
+  'forbidden_origin',
+  'accounts_unavailable',
+  'wrong_password',
+  'conversation_not_found',
   // Client-side
   'network',
   'timeout',
@@ -88,11 +102,41 @@ interface PostOptions {
   signal?: AbortSignal
 }
 
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
 /** POST with a timeout and optional cancellation. Errors become ApiError with a stable code. */
-async function post<T>(
+function post<T>(
   path: string,
   body: BodyInit,
   contentType: string,
+  options: PostOptions,
+): Promise<T> {
+  return send<T>('POST', path, body, contentType, options)
+}
+
+/**
+ * JSON request for the account and history APIs (Phase 7). The login cookie travels with
+ * it automatically. Resolves undefined for 204 No Content.
+ */
+export function request<T>(
+  method: Method,
+  path: string,
+  {
+    body,
+    timeoutMs = 30_000,
+    signal,
+  }: { body?: unknown; timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<T> {
+  return body === undefined
+    ? send<T>(method, path, undefined, undefined, { timeoutMs, signal })
+    : send<T>(method, path, JSON.stringify(body), 'application/json', { timeoutMs, signal })
+}
+
+async function send<T>(
+  method: Method,
+  path: string,
+  body: BodyInit | undefined,
+  contentType: string | undefined,
   { timeoutMs, signal }: PostOptions,
 ): Promise<T> {
   if (signal?.aborted) throw new ApiError('aborted')
@@ -108,9 +152,11 @@ async function post<T>(
   let response: Response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': contentType },
+      method,
+      headers: contentType ? { 'Content-Type': contentType } : {},
       body,
+      // Sends the httpOnly login cookie (also when the API is on its own subdomain, Phase 9).
+      credentials: 'include',
       signal: controller.signal,
     })
   } catch {
@@ -124,6 +170,7 @@ async function post<T>(
   if (!response.ok) {
     throw new ApiError(await readErrorCode(response), undefined, readRetryAfter(response))
   }
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 

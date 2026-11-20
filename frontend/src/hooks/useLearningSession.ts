@@ -18,6 +18,20 @@ export interface Capabilities {
   asr: boolean
   tts: boolean
   tutor: boolean
+  /** The server recognised the login cookie (Phase 7). */
+  signedIn: boolean
+  /** Questions and answers are saved to the student's account. */
+  saving: boolean
+}
+
+function withServerId(
+  conversation: StoredConversation,
+  serverId: string | null,
+): StoredConversation {
+  if ((conversation.serverId ?? null) === serverId) return conversation
+  const next: StoredConversation = { id: conversation.id, messages: conversation.messages }
+  if (serverId) next.serverId = serverId
+  return next
 }
 
 /** Where spoken answer segments go (useAnswerAudio implements this). */
@@ -95,8 +109,23 @@ export function useLearningSession(options: UseLearningSessionOptions) {
   const onMessage = useCallback(
     (message: ServerMessage, audio?: Blob) => {
       const cb = optionsRef.current
+      if (message.type === 'saved') {
+        // Even for an interrupted turn: later questions and reconnects use this conversation.
+        setConversation((prev) => withServerId(prev, message.conversation_id))
+        return
+      }
       if (message.type === 'ready') {
-        setCapabilities({ asr: message.asr, tts: message.tts, tutor: message.tutor })
+        setCapabilities({
+          asr: message.asr,
+          tts: message.tts,
+          tutor: message.tutor,
+          signedIn: message.signed_in ?? false,
+          saving: message.saving ?? false,
+        })
+        // The server only continues a saved conversation it confirmed (e.g. not deleted).
+        if (message.signed_in) {
+          setConversation((prev) => withServerId(prev, message.conversation_id ?? null))
+        }
         setConnection('open')
         const reconnected = everOpenRef.current && lostRef.current
         everOpenRef.current = true
@@ -186,12 +215,16 @@ export function useLearningSession(options: UseLearningSessionOptions) {
           }
         },
       },
-      () => ({
-        grade: optionsRef.current.grade,
-        subject: optionsRef.current.subject,
-        speak: optionsRef.current.speak,
-        history: historyForServer(conversationRef.current.messages),
-      }),
+      () => {
+        const { serverId, messages } = conversationRef.current
+        return {
+          grade: optionsRef.current.grade,
+          subject: optionsRef.current.subject,
+          speak: optionsRef.current.speak,
+          history: historyForServer(messages),
+          ...(serverId ? { conversation_id: serverId } : {}),
+        }
+      },
       optionsRef.current.createSocket,
       optionsRef.current.url,
     )

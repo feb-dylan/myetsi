@@ -9,17 +9,21 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import conversation, session, speech
+from app.api import auth, conversation, session, speech, students
 from app.api.errors import validation_error_handler
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import SlidingWindowLimiter
+from app.core.security import Passwords
 from app.db.database import get_sessionmaker, session_scope
 from app.db.migrate import upgrade_to_head
 from app.db.seed import ensure_curriculum
+from app.services.accounts import AuthService
 from app.services.ai_tutor import AITutorService, build_language_model
+from app.services.history import HistoryService
 from app.services.llm.base import LLMError
 from app.services.rag.embedder import build_embedder
 from app.services.speech_to_text import SpeechToTextService, build_recognizer
+from app.services.students import StudentService
 from app.services.text_to_speech import TextToSpeechService, build_synthesizer
 from app.services.textbook_retrieval import TextbookRetrievalService
 
@@ -54,10 +58,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception:
             logger.exception("TTS engine failed to load; answers will be text only")
 
-    # Database + textbook retrieval (Phase 6). Without them the tutor still answers, but
-    # every answer is marked as not checked against a textbook.
+    # Database (migrations + curriculum seed). Without it, accounts answer 503 and textbook
+    # retrieval is off; guests can still use the tutor.
+    database_ready = False
+    try:
+        await run_in_threadpool(init_database)
+        database_ready = True
+    except Exception:
+        logger.exception("Database failed to start; accounts and textbook retrieval disabled")
+
+    # Student accounts and learning history (Phase 7).
+    app.state.auth = app.state.students = app.state.history = None
+    if database_ready:
+        sessions = get_sessionmaker()
+        passwords = Passwords(max_concurrent=settings.auth_max_concurrent_password_hashes)
+        app.state.auth = AuthService(
+            sessions, session_days=settings.auth_session_days, passwords=passwords
+        )
+        app.state.students = StudentService(sessions, passwords)
+        app.state.history = HistoryService(sessions)
+
+    # Textbook retrieval (Phase 6). Without it the tutor still answers, but every answer is
+    # marked as not checked against a textbook.
     app.state.retrieval = None
-    if settings.rag_enabled:
+    if settings.rag_enabled and database_ready:
         try:
             app.state.retrieval = await run_in_threadpool(build_retrieval, settings)
         except Exception:
@@ -81,11 +105,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await app.state.tutor.aclose()
 
 
-def build_retrieval(settings: Settings) -> TextbookRetrievalService:
-    """Migrate the database, seed grades/subjects, load the embedder and the index."""
+def init_database() -> None:
+    """Migrate the database to the latest schema and seed grades/subjects."""
     upgrade_to_head()
     with session_scope() as session:
         ensure_curriculum(session)
+
+
+def build_retrieval(settings: Settings) -> TextbookRetrievalService:
+    """Load the embedder and the textbook index (the database is already migrated)."""
     embedder = None
     if settings.embedding_engine != "none":
         try:
@@ -112,12 +140,18 @@ def create_app() -> FastAPI:
     app.state.retrieval = None
     app.state.tts_limiter = SlidingWindowLimiter(settings.tts_rate_limit_per_client_per_minute, 60)
     app.state.tutor_limits = conversation.TutorLimits.from_settings(settings)
+    app.state.auth = None
+    app.state.students = None
+    app.state.history = None
+    app.state.auth_policy = auth.AuthPolicy.from_settings(settings)
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        # Development is same-origin (Vite proxy). Phase 9 (separate API domain) needs
+        # allow_credentials=True so the login cookie is sent; see CLAUDE.md.
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
     )
 
@@ -125,6 +159,8 @@ def create_app() -> FastAPI:
     app.include_router(speech.router)
     app.include_router(conversation.router)
     app.include_router(session.router)
+    app.include_router(auth.router)
+    app.include_router(students.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

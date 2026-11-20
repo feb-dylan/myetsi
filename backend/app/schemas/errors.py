@@ -45,6 +45,20 @@ ErrorCode = Literal[
     "llm_timeout",
     "llm_bad_response",
     "llm_failed",
+    # student accounts (Phase 7)
+    "invalid_username",
+    "username_taken",
+    "password_too_short",
+    "password_too_long",
+    "password_too_common",
+    "password_same_as_username",
+    "invalid_display_name",
+    "invalid_credentials",
+    "not_authenticated",
+    "forbidden_origin",
+    "accounts_unavailable",
+    "wrong_password",
+    "conversation_not_found",
 ]
 
 

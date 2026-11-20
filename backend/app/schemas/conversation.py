@@ -21,7 +21,8 @@ class AskRequest(BaseModel):
     grade: int
     subject: SubjectId
     conversation_id: UUID | None = None
-    """Created by the browser for a conversation; echoed back. The server stores nothing."""
+    """Guests: created by the browser and echoed back. Signed-in students: the saved
+    conversation to add to (ignored if it is not theirs)."""
     history: list[HistoryMessage] = Field(default_factory=list, max_length=MAX_HISTORY_ITEMS)
     """Earlier turns of this conversation, oldest first, kept in the browser."""
     spoken: bool = False
@@ -55,6 +56,8 @@ class AskResponse(BaseModel):
     """Burmese answer, plain text for listening (no Markdown)."""
     status: Literal["completed"]
     conversation_id: UUID | None
+    saved: bool = False
+    """The question and answer were saved to the signed-in student's history."""
     grounded: bool
     """True only when the answer used retrieved textbook passages. False until Phase 6."""
     sources: list[Source]

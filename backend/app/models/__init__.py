@@ -1,5 +1,19 @@
 from app.models.base import Base
 from app.models.curriculum import Grade, Subject
+from app.models.learning import Conversation, LearningSession, Message
 from app.models.textbook import Textbook, TextbookChunk
+from app.models.user import AuthSession, StudentProfile, User
 
-__all__ = ["Base", "Grade", "Subject", "Textbook", "TextbookChunk"]
+__all__ = [
+    "AuthSession",
+    "Base",
+    "Conversation",
+    "Grade",
+    "LearningSession",
+    "Message",
+    "StudentProfile",
+    "Subject",
+    "Textbook",
+    "TextbookChunk",
+    "User",
+]

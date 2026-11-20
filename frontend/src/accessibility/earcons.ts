@@ -4,6 +4,8 @@
  * A beep is instant and still works when the screen reader is muted or busy, so the
  * student knows exactly when recording begins and ends.
  */
+import { soundCuesEnabled } from './soundCues'
+
 interface Tone {
   freq: number
   ms: number
@@ -36,6 +38,7 @@ function getContext(): AudioContext | null {
 
 /** Plays a cue and resolves when it has finished. Never throws: cues are an enhancement. */
 export async function playEarcon(name: Earcon): Promise<void> {
+  if (!soundCuesEnabled()) return // turned off in Settings
   try {
     const ac = getContext()
     if (!ac) return

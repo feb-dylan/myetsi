@@ -23,7 +23,20 @@ export const PING_INTERVAL_MS = 25_000
 export type Stage = 'transcribing' | 'thinking' | 'speaking'
 
 export type ServerMessage =
-  | { type: 'ready'; session_id: string; asr: boolean; tts: boolean; tutor: boolean }
+  | {
+      type: 'ready'
+      session_id: string
+      asr: boolean
+      tts: boolean
+      tutor: boolean
+      /** Phase 7: the login cookie was recognised. */
+      signed_in?: boolean
+      /** Phase 7: questions and answers are being saved to the account. */
+      saving?: boolean
+      /** Phase 7: the saved conversation being continued (null = none). */
+      conversation_id?: string | null
+    }
+  | { type: 'saved'; turn: number; conversation_id: string }
   | { type: 'status'; turn: number; stage: Stage }
   | { type: 'transcript'; turn: number; text: string }
   | {
@@ -52,6 +65,8 @@ export interface StartPayload {
   /** false = text answers only (no speech synthesis on the server). */
   speak: boolean
   history: HistoryMessage[]
+  /** Signed-in students: keep adding to this saved conversation. */
+  conversation_id?: string
 }
 
 export interface SessionHandlers {

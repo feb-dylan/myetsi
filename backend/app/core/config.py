@@ -48,6 +48,18 @@ class Settings(BaseSettings):
     # Relative SQLite paths are resolved against backend/. Deployment: Supabase PostgreSQL URL.
     database_url: str = "sqlite:///data/myetsi.db"
 
+    # --- Student accounts (Phase 7) ---
+    auth_session_days: int = 30
+    auth_cookie_name: str = "myetsi_session"
+    # Send the login cookie over HTTPS only. Browsers treat http://localhost as secure, so
+    # this works in development too; set false only if a browser refuses it on plain http.
+    auth_cookie_secure: bool = True
+    # 0 disables a limit.
+    auth_login_attempts_per_client: int = 30  # per IP per 5 minutes (school labs share an IP)
+    auth_failed_logins_per_username: int = 5  # wrong passwords per username per 15 minutes
+    auth_registrations_per_client_per_hour: int = 20
+    auth_max_concurrent_password_hashes: int = 2  # Argon2 uses ~19 MB each
+
     # --- Textbook retrieval (RAG, Phase 6) ---
     embedding_engine: Literal["e5", "none"] = "e5"
     embedding_model_dir: Path = Path("models/intfloat-multilingual-e5-small")

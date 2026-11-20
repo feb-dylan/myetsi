@@ -1,11 +1,14 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { announce, type Politeness } from '../../accessibility/announcements'
 import { playEarcon } from '../../accessibility/earcons'
 import { useKeyboardShortcuts } from '../../accessibility/keyboard'
 import { usePageTitle } from '../../accessibility/usePageTitle'
+import { useAuth } from '../../auth/authContext'
 import { secondaryButton } from '../../components/AudioPlayer/AudioPlayer'
+import { linkClass } from '../../components/Form/styles'
 import { PageHeading } from '../../components/PageHeading/PageHeading'
 import { AnswerAudioControls } from '../../components/Tutor/AnswerAudioControls'
 import { Conversation } from '../../components/Tutor/Conversation'
@@ -15,12 +18,19 @@ import { ShortcutHelp } from '../../components/VoiceControls/ShortcutHelp'
 import { VoiceControls } from '../../components/VoiceControls/VoiceControls'
 import { useAnswerAudio } from '../../hooks/useAnswerAudio'
 import { useLearningSession } from '../../hooks/useLearningSession'
+import { updateProfile } from '../../services/account'
 import { SUBJECT_IDS, type Grade, type SubjectId } from '../../services/api'
 import type { Stage } from '../../services/learningSession'
+import {
+  readStorage,
+  rememberSpeak,
+  rememberSubject,
+  SPEAK_STORAGE_KEY,
+  SUBJECT_STORAGE_KEY,
+} from '../../services/preferences'
 
 const GRADE: Grade = 12
-export const SUBJECT_STORAGE_KEY = 'myetsi.subject'
-export const SPEAK_STORAGE_KEY = 'myetsi.speakAnswers'
+export { SPEAK_STORAGE_KEY, SUBJECT_STORAGE_KEY }
 /** If no answer after this long, tell the student we are still working. */
 export const STILL_THINKING_AFTER_MS = 15_000
 
@@ -59,22 +69,6 @@ interface StatusMessage {
   politeness?: Politeness
 }
 
-function readStorage(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function writeStorage(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value)
-  } catch {
-    // Not critical: the preference applies to this visit only.
-  }
-}
-
 function loadSubject(): SubjectId {
   const saved = readStorage(SUBJECT_STORAGE_KEY)
   return saved && (SUBJECT_IDS as readonly string[]).includes(saved)
@@ -104,6 +98,7 @@ function errorMessage(code: string, retryAfterSeconds?: number): StatusMessage {
 export function LearningPage() {
   const { t } = useTranslation()
   usePageTitle(t('pages.learning.title'))
+  const auth = useAuth()
 
   const [subject, setSubject] = useState<SubjectId>(loadSubject)
   const [speak, setSpeak] = useState(() => readStorage(SPEAK_STORAGE_KEY) !== 'false')
@@ -226,13 +221,21 @@ export function LearningPage() {
 
   function changeSubject(next: SubjectId) {
     setSubject(next)
-    writeStorage(SUBJECT_STORAGE_KEY, next)
+    rememberSubject(next)
   }
 
   function changeSpeak(next: boolean) {
     setSpeak(next)
-    writeStorage(SPEAK_STORAGE_KEY, String(next))
+    rememberSpeak(next)
     if (!next) audio.stop()
+    // Signed in: the same setting as in Settings, so keep the account in step.
+    if (auth.status === 'signedIn') {
+      updateProfile({ speak_answers: next })
+        .then(auth.update)
+        .catch(() => {
+          // Not critical: it still applies on this device.
+        })
+    }
   }
 
   function newConversation() {
@@ -274,11 +277,32 @@ export function LearningPage() {
   const isError = status.politeness === 'assertive'
   const ttsAvailable = session.capabilities?.tts !== false
   const showAudioControls = audio.hasAudio || audio.state === 'waiting'
+  const caps = session.capabilities
 
   return (
     <>
       <PageHeading>{t('pages.learning.title')}</PageHeading>
       <p className="mt-2 text-lg">{t('learning.intro')}</p>
+      {/* Whether this conversation is saved, as the server reports it (Phase 7). */}
+      {caps && (
+        <p data-testid="saving-note" className="mt-2 text-base">
+          {caps.signedIn
+            ? caps.saving
+              ? t('account.savingNote')
+              : t('account.notSavingNote')
+            : t('account.guestNote')}{' '}
+          <Link
+            to={caps.signedIn ? (caps.saving ? '/history' : '/settings') : '/login'}
+            className={linkClass}
+          >
+            {caps.signedIn
+              ? caps.saving
+                ? t('account.goToHistory')
+                : t('account.goToSettings')
+              : t('nav.signIn')}
+          </Link>
+        </p>
+      )}
 
       <p
         data-testid="tutor-status"

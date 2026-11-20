@@ -9,7 +9,12 @@
   "nav": {
     "label": "Main navigation",
     "home": "Home",
-    "learning": "Learn by voice"
+    "learning": "Learn by voice",
+    "history": "My history",
+    "settings": "Settings",
+    "signIn": "Sign in",
+    "register": "Create account",
+    "signOut": "Sign out"
   },
   "pages": {
     "home": {
@@ -17,6 +22,21 @@
     },
     "learning": {
       "title": "Voice learning"
+    },
+    "login": {
+      "title": "Sign in"
+    },
+    "register": {
+      "title": "Create an account"
+    },
+    "settings": {
+      "title": "Settings"
+    },
+    "history": {
+      "title": "My learning history"
+    },
+    "conversation": {
+      "title": "Saved conversation"
     }
   },
   "home": {
@@ -182,5 +202,117 @@
       "ended": "Answer finished.",
       "blocked": "The answer could not start automatically. Press Play."
     }
+  },
+  "account": {
+    "username": "Username",
+    "usernameHint": "3 to 32 English letters or numbers. You can also use . _ and -. Capital letters do not matter.",
+    "displayName": "Your name (optional)",
+    "displayNameHint": "Shown only to you. You can write it in Burmese.",
+    "password": "Password",
+    "passwordHint": "At least 8 characters. Any letters, including Burmese, and spaces are fine. A short sentence is easy to remember.",
+    "showPassword": "Show password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "register": "Create account",
+    "registering": "Creating your account…",
+    "noAccount": "No account yet?",
+    "createOne": "Create an account",
+    "haveAccount": "Already have an account?",
+    "signInInstead": "Sign in",
+    "privacyTitle": "What is saved",
+    "privacy": "Your account saves the text of your questions and the tutor's answers, so you can read them again later. Voice recordings are never saved. You can turn saving off or delete your history at any time in Settings.",
+    "welcome": "Welcome, {{name}}. You are signed in.",
+    "signedOut": "You have signed out.",
+    "alreadySignedIn": "You are signed in as {{name}}.",
+    "signInRequired": "Please sign in to see this page.",
+    "guestNote": "You are not signed in, so this conversation is not saved.",
+    "savingNote": "Your questions and answers are saved to your account. Voice recordings are never saved.",
+    "notSavingNote": "Saving your history is turned off.",
+    "goToHistory": "See my history",
+    "goToSettings": "Change this in Settings",
+    "errors": {
+      "invalid_username": "The username can only use English letters, numbers and . _ -, with 3 to 32 characters. It must start and end with a letter or number.",
+      "username_taken": "This username is already taken. Please choose another one.",
+      "password_too_short": "The password must be at least 8 characters.",
+      "password_too_long": "The password must be at most 128 characters.",
+      "password_too_common": "This password is too easy to guess. Please choose another one, for example a short sentence.",
+      "password_same_as_username": "The password must be different from the username.",
+      "invalid_display_name": "The name is too long or has characters that are not allowed.",
+      "invalid_credentials": "The username or password is not correct.",
+      "wrong_password": "The password is not correct.",
+      "rate_limited": "Too many attempts. Please wait a while and try again.",
+      "rate_limited_wait": "Too many attempts. Please wait {{seconds}} seconds and try again.",
+      "accounts_unavailable": "Accounts are not available right now. You can still use the tutor without signing in.",
+      "network": "Cannot reach the server. Check your internet connection and try again.",
+      "not_authenticated": "You are signed out. Please sign in again.",
+      "conversation_not_found": "This conversation was not found. It may have been deleted.",
+      "server": "Something went wrong. Please try again.",
+      "required": "Please fill in this field."
+    }
+  },
+  "settings": {
+    "profileTitle": "Profile and learning",
+    "grade": "Grade",
+    "defaultSubject": "Usual subject",
+    "defaultSubjectHint": "The learning page starts with this subject.",
+    "noDefaultSubject": "No usual subject",
+    "language": "Language of this website",
+    "languages": {
+      "my": "မြန်မာ (Burmese)",
+      "en": "English"
+    },
+    "accessibilityTitle": "Listening and sounds",
+    "speakAnswers": "Speak answers aloud (MyanmarTTS)",
+    "speakAnswersHint": "When off, your screen reader reads the answer.",
+    "soundCues": "Play short sounds when recording starts and stops",
+    "privacyTitle": "Privacy",
+    "saveHistory": "Save my questions and answers",
+    "saveHistoryHint": "Only text is saved, never your voice. Turning this off does not delete what is already saved.",
+    "save": "Save settings",
+    "saving": "Saving…",
+    "saved": "Settings saved.",
+    "deleteHistory": "Delete all my history",
+    "deleteHistoryConfirm": "Delete all saved conversations and study sessions? This cannot be undone.",
+    "historyDeleted": "All your history was deleted.",
+    "passwordTitle": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "changePassword": "Change password",
+    "changingPassword": "Changing…",
+    "passwordChanged": "Your password was changed. Your other devices were signed out.",
+    "deleteTitle": "Delete account",
+    "deleteIntro": "This deletes your account and everything saved in it. It cannot be undone. Enter your password to confirm.",
+    "deleteAccount": "Delete my account",
+    "deleteConfirm": "Delete your account and all saved history now? This cannot be undone.",
+    "accountDeleted": "Your account was deleted.",
+    "confirmYes": "Yes, delete",
+    "cancel": "Cancel",
+    "cancelled": "Cancelled. Nothing was deleted.",
+    "deleting": "Deleting…"
+  },
+  "history": {
+    "intro": "Your saved conversations, newest first. Open one to read it again or to continue it.",
+    "conversationsTitle": "Conversations",
+    "empty": "No saved conversations yet. Ask the tutor a question on the learning page and it will be saved here.",
+    "loading": "Loading…",
+    "loadFailed": "Your history could not be loaded.",
+    "retry": "Try again",
+    "summary_one": "{{subject}}. 1 question. Last used {{date}}.",
+    "summary_other": "{{subject}}. {{count}} questions. Last used {{date}}.",
+    "noSubject": "No subject",
+    "showMore": "Show more conversations",
+    "sessionsTitle": "Study sessions",
+    "sessionsEmpty": "No study sessions yet.",
+    "session_one": "{{subject}}, {{date}}. 1 question. {{minutes}} minutes.",
+    "session_other": "{{subject}}, {{date}}. {{count}} questions. {{minutes}} minutes.",
+    "sessionNoEnd_one": "{{subject}}, {{date}}. 1 question.",
+    "sessionNoEnd_other": "{{subject}}, {{date}}. {{count}} questions.",
+    "continue": "Continue this conversation",
+    "delete": "Delete this conversation",
+    "deleteConfirm": "Delete this conversation? This cannot be undone.",
+    "deleted": "The conversation was deleted.",
+    "backToHistory": "Back to my history",
+    "started": "Started {{date}}",
+    "askedByVoice": "(asked by voice)"
   }
 }

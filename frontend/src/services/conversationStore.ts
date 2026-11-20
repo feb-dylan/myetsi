@@ -1,5 +1,6 @@
 /**
- * Browser-side conversation storage (decided with the user: nothing is stored on the server).
+ * Browser-side conversation storage. Guests: nothing is stored on the server. Signed-in
+ * students: the server also saves it (Phase 7) and `serverId` links the two.
  *
  * sessionStorage keeps the conversation across a page reload, so a dropped connection can
  * be resumed, but forgets it when the tab closes (safer on shared computers).
@@ -20,6 +21,11 @@ export interface ConversationMessage {
 export interface StoredConversation {
   id: string
   messages: ConversationMessage[]
+  /**
+   * Signed-in students: the id of the saved conversation on the server (Phase 7), so a
+   * reconnect, or "Continue" from the history page, keeps adding to the same one.
+   */
+  serverId?: string
 }
 
 export const STORAGE_KEY = 'myetsi.conversation.v1'
@@ -47,7 +53,12 @@ export function loadConversation(): StoredConversation {
     if (raw) {
       const data = JSON.parse(raw) as Partial<StoredConversation>
       if (typeof data.id === 'string' && Array.isArray(data.messages)) {
-        return { id: data.id, messages: data.messages.filter(isMessage) }
+        const conversation: StoredConversation = {
+          id: data.id,
+          messages: data.messages.filter(isMessage),
+        }
+        if (typeof data.serverId === 'string') conversation.serverId = data.serverId
+        return conversation
       }
     }
   } catch {
@@ -62,6 +73,15 @@ export function saveConversation(conversation: StoredConversation): void {
     else window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(conversation))
   } catch {
     // Storage full or blocked: the conversation still works for this page view.
+  }
+}
+
+/** Forget the conversation in this tab (signing out on a shared computer). */
+export function clearConversation(): void {
+  try {
+    window.sessionStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage blocked: nothing was stored.
   }
 }
 

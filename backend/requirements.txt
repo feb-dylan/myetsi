@@ -18,6 +18,9 @@ huggingface_hub==2.4.0
 sqlalchemy==2.1.9
 alembic==1.20.1
 
+# Student accounts (Phase 7): Argon2id password hashing (MIT)
+argon2-cffi==25.1.0
+
 # Textbooks + retrieval (Phase 6)
 pypdfium2==5.15.2
 myanmartools==1.2.1

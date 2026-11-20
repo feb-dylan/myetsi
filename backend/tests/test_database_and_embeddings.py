@@ -32,7 +32,18 @@ def test_migrations_create_the_model_schema(tmp_path):
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
     tables = set(inspect(engine).get_table_names())
-    assert {"grades", "subjects", "textbooks", "textbook_chunks"} <= tables
+    assert {
+        "grades",
+        "subjects",
+        "textbooks",
+        "textbook_chunks",
+        "users",
+        "student_profiles",
+        "auth_sessions",
+        "conversations",
+        "messages",
+        "learning_sessions",
+    } <= tables
     with engine.connect() as connection:
         diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
     assert diff == [], f"models and migrations differ: {diff}"
