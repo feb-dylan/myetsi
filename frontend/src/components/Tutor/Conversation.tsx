@@ -48,8 +48,9 @@ export const Conversation = forwardRef<HTMLDivElement, Props>(function Conversat
               <p className="text-base font-bold">
                 {isAnswer ? t('tutor.tutorLabel') : t('tutor.youLabel')}
               </p>
-              {/* lang="my": content is Burmese even when the UI language is English. */}
-              <p lang="my" className="mt-1 text-xl whitespace-pre-line">
+              {/* lang: the content's own language (not the UI's), so screen readers use a
+                  Burmese or English voice for it. */}
+              <p lang={message.lang ?? 'my'} className="mt-1 text-xl whitespace-pre-line">
                 {message.content}
               </p>
               {isAnswer && message.truncated && (
@@ -58,7 +59,10 @@ export const Conversation = forwardRef<HTMLDivElement, Props>(function Conversat
               {isAnswer && message.grounded && (
                 <p className="mt-2 text-base font-bold">{t('tutor.fromTextbook')}</p>
               )}
-              {isAnswer && !message.grounded && (
+              {isAnswer && !message.grounded && message.mode === 'free' && (
+                <p className="mt-2 text-base italic">{t('tutor.freeAnswer')}</p>
+              )}
+              {isAnswer && !message.grounded && message.mode !== 'free' && (
                 <p className="mt-2 text-base italic">{t('tutor.notVerified')}</p>
               )}
             </div>

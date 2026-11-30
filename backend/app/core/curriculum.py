@@ -9,6 +9,15 @@ from typing import Literal
 
 SubjectId = Literal["myanmar", "english", "mathematics", "physics", "chemistry", "biology"]
 
+#: Language of the student's questions and the tutor's answers. Textbooks are tagged with
+#: the language they are written in, and the tutor searches only books in this language.
+Language = Literal["my", "en"]
+LANGUAGES: tuple[Language, ...] = ("my", "en")
+
+#: "book": answers come from the subject's textbook (with citations) when it covers the
+#: question. "free": general-knowledge questions, no textbook search.
+Mode = Literal["book", "free"]
+
 
 @dataclass(frozen=True)
 class Subject:

@@ -27,3 +27,8 @@ myanmartools==1.2.1
 tokenizers==0.23.3
 # Optional OCR for scanned PDFs: pip install pytesseract, plus the Tesseract program with
 # Burmese data ("mya"). Not required.
+
+# English questions and answers: Whisper speech-to-text (MIT) and Piper voice (GPL-3.0,
+# run as a library on our own server). Models: python -m scripts.download_models
+faster-whisper==1.2.1
+piper-tts==1.8.0

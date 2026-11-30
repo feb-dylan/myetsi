@@ -27,6 +27,8 @@ class Textbook(Base):
     source_sha256: Mapped[str] = mapped_column(String(64), unique=True)
     """Hash of the source file, so the same book is never ingested twice."""
     embedding_model: Mapped[str | None] = mapped_column(String(200))
+    study_status: Mapped[str] = mapped_column(String(20), default="none", server_default="none")
+    """Summaries and quiz: none (not requested) / queued / working / ready / failed."""
     created_at: Mapped[datetime] = created_at()
 
     grade: Mapped[Grade] = relationship()

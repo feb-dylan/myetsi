@@ -77,6 +77,34 @@ MODELS = (
         files=EMBEDDING_FILES,
         default=True,
     ),
+    # English questions: Whisper converted for faster-whisper / CTranslate2 (MIT).
+    # base.en is the default (fast on a laptop CPU); small.en is more accurate but ~3x slower.
+    ModelSpec(
+        key="faster-whisper-base.en",
+        repo_id="Systran/faster-whisper-base.en",
+        revision="3d3d5dee26484f91867d81cb899cfcf72b96be6c",
+        files=("model.bin", "config.json", "tokenizer.json", "vocabulary.txt"),
+        default=True,
+    ),
+    ModelSpec(
+        key="faster-whisper-small.en",
+        repo_id="Systran/faster-whisper-small.en",
+        revision="d1d751a5f8271d482d14ca55d9e2deeebbae577f",
+        files=("model.bin", "config.json", "tokenizer.json", "vocabulary.txt"),
+        default=False,
+    ),
+    # English answers: Piper voice trained on LJ Speech (public-domain recordings).
+    ModelSpec(
+        key="piper-en_US-ljspeech-medium",
+        repo_id="rhasspy/piper-voices",
+        revision="7d1912925c997866f80a3948d2122926c87a6058",
+        files=(
+            "en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx",
+            "en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx.json",
+            "en/en_US/ljspeech/medium/MODEL_CARD",
+        ),
+        default=True,
+    ),
 )
 
 

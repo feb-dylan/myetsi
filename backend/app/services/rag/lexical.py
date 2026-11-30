@@ -7,7 +7,9 @@ Burmese quality is only moderate.
 """
 
 import math
+import re
 from collections import Counter
+from collections.abc import Callable
 
 import numpy as np
 
@@ -27,10 +29,50 @@ def tokenize(text: str) -> list[str]:
     return content + [b for b in bigrams if not set(b) <= set("။၊?!.,")]
 
 
+# English: words instead of syllables. Common function and question words carry no topic.
+STOP_WORDS = frozenset(
+    "a an the is are was were be been being am do does did of to in on at by for with from "
+    "and or but if then than that this these those it its as into about what which who whom "
+    "whose why how when where there here can could will would should may might must shall "
+    "i you he she we they me him her us them my your our their please tell explain give "
+    "describe say said mean means meaning called call some any all each other such so not "
+    "no yes also just very more most much many".split()
+)
+_WORD = re.compile(r"[a-z0-9]+")
+
+
+def _stem(word: str) -> str:
+    """Very light stemming so "strands" matches "strand" and "proteins" matches "protein"."""
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        return word[:-1]
+    return word
+
+
+def tokenize_english(text: str) -> list[str]:
+    words = [_stem(w) for w in _WORD.findall(text.lower())]
+    content = [w for w in words if w not in STOP_WORDS]
+    bigrams = [f"{a} {b}" for a, b in zip(content, content[1:], strict=False)]
+    return content + bigrams
+
+
+def tokenizer_for(language: str) -> Callable[[str], list[str]]:
+    return tokenize_english if language == "en" else tokenize
+
+
 class BM25Index:
-    def __init__(self, documents: list[str], *, k1: float = 1.5, b: float = 0.75):
+    def __init__(
+        self,
+        documents: list[str],
+        *,
+        k1: float = 1.5,
+        b: float = 0.75,
+        language: str = "my",
+    ):
         self.k1, self.b = k1, b
-        self.docs = [Counter(tokenize(d)) for d in documents]
+        self.tokenize = tokenizer_for(language)
+        self.docs = [Counter(self.tokenize(d)) for d in documents]
         self.lengths = np.array([sum(d.values()) for d in self.docs], dtype=np.float32)
         self.avg_length = float(self.lengths.mean()) if len(self.docs) else 0.0
         df: Counter[str] = Counter()
@@ -41,7 +83,7 @@ class BM25Index:
 
     def scores(self, query: str) -> np.ndarray:
         result = np.zeros(len(self.docs), dtype=np.float32)
-        terms = set(tokenize(query))
+        terms = set(self.tokenize(query))
         for i, doc in enumerate(self.docs):
             norm = self.k1 * (1 - self.b + self.b * self.lengths[i] / (self.avg_length or 1))
             for term in terms:

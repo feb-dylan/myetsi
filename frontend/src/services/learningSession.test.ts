@@ -9,7 +9,14 @@ import {
   type ServerMessage,
 } from './learningSession'
 
-const START = { grade: 12 as const, subject: 'biology' as const, speak: true, history: [] }
+const START = {
+  grade: 12 as const,
+  subject: 'biology' as const,
+  speak: true,
+  language: 'my' as const,
+  mode: 'book' as const,
+  history: [],
+}
 
 function makeClient() {
   const onMessage = vi.fn<(m: ServerMessage, audio?: Blob) => void>()

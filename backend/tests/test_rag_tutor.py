@@ -28,12 +28,14 @@ class FakeRetrieval:
         self.has = has
         self.error = error
         self.queries: list[str] = []
+        self.languages: list[str] = []
 
-    def has_textbooks(self, grade, subject):
+    def has_textbooks(self, grade, subject, language="my"):
         return self.has
 
-    def retrieve_relevant_content(self, question, grade, subject, top_k=None):
+    def retrieve_relevant_content(self, question, grade, subject, top_k=None, language="my"):
         self.queries.append(question)
+        self.languages.append(language)
         if self.error:
             raise self.error
         return self.passages

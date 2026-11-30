@@ -3,7 +3,7 @@
  * source of truth: when it loads (or Settings are saved) its values are written here, so the
  * learning page starts with them.
  */
-import type { SubjectId } from './api'
+import type { AnswerLanguage, StudyMode, SubjectId } from './api'
 import type { Profile } from './account'
 
 export const SUBJECT_STORAGE_KEY = 'myetsi.subject'
@@ -31,6 +31,17 @@ export function rememberSubject(subject: SubjectId): void {
 
 export function rememberSpeak(speak: boolean): void {
   writeStorage(SPEAK_STORAGE_KEY, String(speak))
+}
+
+export const LANGUAGE_STORAGE_KEY = 'myetsi.answerLanguage'
+export const MODE_STORAGE_KEY = 'myetsi.studyMode'
+
+export function loadAnswerLanguage(): AnswerLanguage {
+  return readStorage(LANGUAGE_STORAGE_KEY) === 'en' ? 'en' : 'my'
+}
+
+export function loadStudyMode(): StudyMode {
+  return readStorage(MODE_STORAGE_KEY) === 'free' ? 'free' : 'book'
 }
 
 /** Copy the account's preferences to this device. */

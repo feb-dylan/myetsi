@@ -9,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, conversation, session, speech, students
+from app.api import auth, conversation, library, session, speech, students
 from app.api.errors import validation_error_handler
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import SlidingWindowLimiter
@@ -22,9 +22,18 @@ from app.services.ai_tutor import AITutorService, build_language_model
 from app.services.history import HistoryService
 from app.services.llm.base import LLMError
 from app.services.rag.embedder import build_embedder
-from app.services.speech_to_text import SpeechToTextService, build_recognizer
+from app.services.speech_to_text import (
+    SpeechToTextService,
+    build_english_recognizer,
+    build_recognizer,
+)
 from app.services.students import StudentService
-from app.services.text_to_speech import TextToSpeechService, build_synthesizer
+from app.services.study_material import StudyMaterialService
+from app.services.text_to_speech import (
+    TextToSpeechService,
+    build_english_synthesizer,
+    build_synthesizer,
+)
 from app.services.textbook_retrieval import TextbookRetrievalService
 from app.web import add_security_headers, mount_frontend
 
@@ -58,6 +67,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             logger.info("TTS ready: %s", app.state.tts.synthesizer.name)
         except Exception:
             logger.exception("TTS engine failed to load; answers will be text only")
+
+    # English questions and answers: Whisper (speech-to-text) and Piper (voice). Without
+    # them, English still works by typing, with text answers.
+    app.state.stt_en = None
+    if settings.asr_en_engine != "none":
+        try:
+            app.state.stt_en = SpeechToTextService(build_english_recognizer(settings), settings)
+            logger.info("English ASR ready: %s", app.state.stt_en.recognizer.name)
+        except Exception:
+            logger.exception("English ASR failed to load; English voice questions disabled")
+    app.state.tts_en = None
+    if settings.tts_en_engine != "none":
+        try:
+            app.state.tts_en = TextToSpeechService(build_english_synthesizer(settings), settings)
+            logger.info("English TTS ready: %s", app.state.tts_en.synthesizer.name)
+        except Exception:
+            logger.exception("English TTS failed to load; English answers will be text only")
 
     # Database (migrations + curriculum seed). Without it, accounts answer 503 and textbook
     # retrieval is off; guests can still use the tutor.
@@ -99,9 +125,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             logger.info("AI tutor ready: %s", app.state.tutor.model.name)
         except LLMError as exc:
             logger.warning("AI tutor disabled: %s", exc.message)
+
+    # Library: summaries and quizzes. Reading works without the AI; making new material
+    # needs it (a background worker shares the tutor's app-wide limit).
+    app.state.study = None
+    if database_ready:
+        app.state.study = StudyMaterialService(
+            get_sessionmaker(),
+            app.state.tutor.model if app.state.tutor is not None else None,
+            overall_limit=app.state.tutor_limits.overall,
+            seconds_between_requests=settings.study_seconds_between_requests,
+            max_tokens=settings.study_max_tokens,
+        )
+        await app.state.study.start()
     try:
         yield
     finally:
+        if app.state.study is not None:
+            await app.state.study.stop()
         if app.state.tutor is not None:
             await app.state.tutor.aclose()
 
@@ -142,14 +183,17 @@ def create_app() -> FastAPI:
     )
     app = FastAPI(title="MyETSI API", version="0.9.0", lifespan=lifespan, **docs)
     app.state.stt = None
+    app.state.stt_en = None
     app.state.tutor = None
     app.state.tts = None
+    app.state.tts_en = None
     app.state.retrieval = None
     app.state.tts_limiter = SlidingWindowLimiter(settings.tts_rate_limit_per_client_per_minute, 60)
     app.state.tutor_limits = conversation.TutorLimits.from_settings(settings)
     app.state.auth = None
     app.state.students = None
     app.state.history = None
+    app.state.study = None
     app.state.auth_policy = auth.AuthPolicy.from_settings(settings)
 
     app.add_middleware(
@@ -168,6 +212,7 @@ def create_app() -> FastAPI:
     app.include_router(session.router)
     app.include_router(auth.router)
     app.include_router(students.router)
+    app.include_router(library.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

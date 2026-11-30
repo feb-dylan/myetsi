@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { ApiErrorCode, Grade, SubjectId } from '../services/api'
+import type { AnswerLanguage, ApiErrorCode, Grade, StudyMode, SubjectId } from '../services/api'
 import {
   historyForServer,
   loadConversation,
@@ -17,6 +17,9 @@ export type SessionStage = 'idle' | Stage
 export interface Capabilities {
   asr: boolean
   tts: boolean
+  /** English speech recognition and English voice. */
+  asrEn: boolean
+  ttsEn: boolean
   tutor: boolean
   /** The server recognised the login cookie (Phase 7). */
   signedIn: boolean
@@ -59,8 +62,10 @@ export interface SessionCallbacks {
 export interface UseLearningSessionOptions extends SessionCallbacks {
   grade: Grade
   subject: SubjectId
-  /** Ask the server for spoken answers (MyanmarTTS). */
+  /** Ask the server for spoken answers (MyanmarTTS, or Piper in English). */
   speak: boolean
+  language: AnswerLanguage
+  mode: StudyMode
   audio: AudioSink
   /** For tests. */
   createSocket?: (url: string) => WebSocket
@@ -118,6 +123,8 @@ export function useLearningSession(options: UseLearningSessionOptions) {
         setCapabilities({
           asr: message.asr,
           tts: message.tts,
+          asrEn: message.asr_en ?? false,
+          ttsEn: message.tts_en ?? false,
           tutor: message.tutor,
           signedIn: message.signed_in ?? false,
           saving: message.saving ?? false,
@@ -158,12 +165,18 @@ export function useLearningSession(options: UseLearningSessionOptions) {
             truncated: message.truncated,
             grounded: message.grounded,
             sources: message.sources ?? [],
+            lang: message.language ?? optionsRef.current.language,
+            mode: message.mode ?? optionsRef.current.mode,
           }
           const question = questionRef.current ?? ''
           // Only completed question/answer pairs enter the conversation.
           setConversation((prev) => ({
             ...prev,
-            messages: [...prev.messages, { id: newId(), role: 'user', content: question }, answer],
+            messages: [
+              ...prev.messages,
+              { id: newId(), role: 'user', content: question, lang: answer.lang },
+              answer,
+            ],
           }))
           const willSpeak = message.segments > 0
           if (willSpeak) cb.audio.begin(message.segments)
@@ -221,6 +234,8 @@ export function useLearningSession(options: UseLearningSessionOptions) {
           grade: optionsRef.current.grade,
           subject: optionsRef.current.subject,
           speak: optionsRef.current.speak,
+          language: optionsRef.current.language,
+          mode: optionsRef.current.mode,
           history: historyForServer(messages),
           ...(serverId ? { conversation_id: serverId } : {}),
         }
@@ -237,13 +252,19 @@ export function useLearningSession(options: UseLearningSessionOptions) {
   }, [onMessage, endTurn])
 
   // Keep the server in step with the settings.
-  const { subject, speak } = options
+  const { subject, speak, language, mode } = options
   useEffect(() => {
     clientRef.current?.send({ type: 'set_subject', subject })
   }, [subject])
   useEffect(() => {
     clientRef.current?.send({ type: 'set_speak', speak })
   }, [speak])
+  useEffect(() => {
+    clientRef.current?.send({ type: 'set_language', language })
+  }, [language])
+  useEffect(() => {
+    clientRef.current?.send({ type: 'set_mode', mode })
+  }, [mode])
 
   const beginTurn = useCallback(
     (question: string | null, send: (turn: number) => boolean): Promise<boolean> => {

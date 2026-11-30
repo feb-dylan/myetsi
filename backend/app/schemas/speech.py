@@ -24,7 +24,7 @@ class UploadResponse(BaseModel):
 class SynthesizeRequest(BaseModel):
     text: str = Field(max_length=4000)
     """Burmese text, ideally one sentence or a few (see /api/ai/ask `speech_segments`)."""
-    language: Literal["my"] = "my"
+    language: Literal["my", "en"] = "my"
 
 
 class TranscriptionResponse(BaseModel):
@@ -32,7 +32,7 @@ class TranscriptionResponse(BaseModel):
     """Recognized Burmese text (Myanmar Unicode, NFC), syllables joined."""
     syllables: list[str]
     """Raw model output tokens, kept for evaluation."""
-    language: Literal["my"]
+    language: Literal["my", "en"]
     status: Literal["completed"]
     duration_seconds: float
     processing_ms: int

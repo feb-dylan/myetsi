@@ -16,6 +16,10 @@ export interface ConversationMessage {
   grounded?: boolean
   /** Assistant only: which textbook pages (the spoken answer already names them). */
   sources?: { textbook: string; chapter: string | null; page: number | null }[]
+  /** Language of the message ("en" sets lang="en" so screen readers switch voice). */
+  lang?: 'my' | 'en'
+  /** Assistant only: "free" answers are general knowledge, not from the textbook. */
+  mode?: 'book' | 'free'
 }
 
 export interface StoredConversation {

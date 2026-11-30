@@ -17,8 +17,22 @@ from app.db.seed import ensure_curriculum, get_subject
 from app.models import Grade, Subject, Textbook, TextbookChunk
 from app.services.document_processing import DocumentError, ProcessedDocument, process_document
 from app.services.rag.embedder import TextEmbedder
+from app.utils.myanmar import is_myanmar_char
 
 logger = logging.getLogger(__name__)
+
+
+def detect_language(text: str) -> str:
+    """ "my" if the text is mostly Myanmar script, otherwise "en".
+
+    Burmese books often contain English terms in brackets, so Burmese wins whenever at least
+    a third of the letters are Myanmar script.
+    """
+    myanmar = sum(1 for ch in text if is_myanmar_char(ch))
+    latin = sum(1 for ch in text if ch.isascii() and ch.isalpha())
+    if myanmar == 0 and latin == 0:
+        return "my"
+    return "my" if myanmar >= (myanmar + latin) / 3 else "en"
 
 
 @dataclass(frozen=True)
@@ -26,6 +40,7 @@ class IngestResult:
     textbook_id: uuid.UUID
     chunks: int
     document: ProcessedDocument
+    language: str = "my"
 
 
 @dataclass(frozen=True)
@@ -39,6 +54,7 @@ class TextbookInfo:
     chunks: int
     pages: int
     embedded: bool
+    language: str = "my"
 
 
 def ingest_textbook(
@@ -53,7 +69,10 @@ def ingest_textbook(
     edition: str | None = None,
     page_offset: int = 0,
     ocr: bool | None = None,
+    language: str | None = None,
+    file_name: str | None = None,
 ) -> IngestResult:
+    """`language`: "my" or "en"; None detects it from the text."""
     ensure_curriculum(session)
     subject_row = get_subject(session, grade, subject)
     if subject_row is None:
@@ -66,6 +85,10 @@ def ingest_textbook(
         raise DocumentError("This file has already been added.")
     if not document.chunks:
         raise DocumentError("The document produced no usable text chunks.")
+    if language is None:
+        language = detect_language(" ".join(c.content for c in document.chunks[:40]))
+    if language not in ("my", "en"):
+        raise DocumentError(f"Unsupported language {language!r}: use my or en.")
 
     embeddings: np.ndarray | None = None
     if embedder is not None:
@@ -77,8 +100,8 @@ def ingest_textbook(
         title=title.strip(),
         author=author,
         edition=edition,
-        file_path=path.name,
-        language="my",
+        file_path=file_name or path.name,
+        language=language,
         source_sha256=document.sha256,
         embedding_model=embedder.name if embedder else None,
     )
@@ -97,7 +120,7 @@ def ingest_textbook(
         )
     session.flush()
     logger.info("added textbook %s: %d chunks", textbook.id, len(document.chunks))
-    return IngestResult(textbook.id, len(document.chunks), document)
+    return IngestResult(textbook.id, len(document.chunks), document, language)
 
 
 def list_textbooks(session: Session) -> list[TextbookInfo]:
@@ -118,7 +141,16 @@ def list_textbooks(session: Session) -> list[TextbookInfo]:
     ).all()
     return [
         TextbookInfo(
-            t.id, level, code, t.title, t.author, t.edition, n, pages, n > 0 and embedded == n
+            t.id,
+            level,
+            code,
+            t.title,
+            t.author,
+            t.edition,
+            n,
+            pages,
+            n > 0 and embedded == n,
+            t.language or "my",
         )
         for t, level, code, n, pages, embedded in rows
     ]

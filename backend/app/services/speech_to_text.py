@@ -59,7 +59,7 @@ class SpeechToTextService:
 
         text = join_syllables(syllables)
         if not text:
-            raise NoSpeechError("No Burmese speech was recognized.")
+            raise NoSpeechError("No speech was recognized.")
 
         processing_ms = int((time.perf_counter() - started) * 1000)
         # Log timing only: transcripts are student data and are not logged.
@@ -72,7 +72,7 @@ class SpeechToTextService:
         return TranscriptionResult(
             text=text,
             syllables=syllables,
-            language="my",
+            language=self.recognizer.language,
             duration_seconds=round(audio.duration_seconds, 2),
             processing_ms=processing_ms,
             engine=self.recognizer.name,
@@ -86,3 +86,16 @@ def build_recognizer(settings: Settings) -> SpeechRecognizer:
 
         return FreococoASR(settings.asr_model_path, num_threads=settings.asr_num_threads)
     raise ValueError(f"Unknown ASR engine: {settings.asr_engine!r}")
+
+
+def build_english_recognizer(settings: Settings) -> SpeechRecognizer:
+    """English questions (Whisper). Imported lazily so tests never load the model."""
+    if settings.asr_en_engine == "whisper":
+        from app.services.asr.whisper import WhisperASR
+
+        return WhisperASR(
+            settings.asr_en_model_path,
+            num_threads=settings.asr_num_threads,
+            beam_size=settings.asr_en_beam_size,
+        )
+    raise ValueError(f"Unknown English ASR engine: {settings.asr_en_engine!r}")

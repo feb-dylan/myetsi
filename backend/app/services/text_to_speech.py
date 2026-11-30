@@ -1,4 +1,4 @@
-"""TextToSpeechService: Burmese text -> WAV audio.
+"""TextToSpeechService: Burmese or English text -> WAV audio.
 
 The rest of the app talks only to this service. It hides text preparation, the concrete TTS
 engine and audio encoding, so the engine can be swapped without changing the API or the
@@ -18,6 +18,7 @@ import torchaudio
 
 from app.core.config import Settings
 from app.services.tts.base import SpeechSynthesizer
+from app.utils.english_speech import english_segments, prepare_english_for_speech
 from app.utils.myanmar import is_myanmar_char
 from app.utils.speech_text import prepare_for_speech, speech_segments
 
@@ -61,10 +62,27 @@ class TextToSpeechService:
         # CPU inference is heavy: a bounded number at a time.
         self._slots = threading.BoundedSemaphore(settings.max_concurrent_syntheses)
 
-    @staticmethod
-    def segments(text: str) -> list[str]:
-        """Split an answer into short, speakable segments (see app.utils.speech_text)."""
+    @property
+    def language(self) -> str:
+        return self.synthesizer.language
+
+    def segments(self, text: str) -> list[str]:
+        """Split an answer into short, speakable segments in this voice's language."""
+        if self.language == "en":
+            return english_segments(text)
         return speech_segments(text)
+
+    def _prepare(self, text: str) -> str:
+        if self.language == "en":
+            speech = prepare_english_for_speech(text)
+            sayable = any(ch.isalnum() for ch in speech)
+        else:
+            speech = prepare_for_speech(text)
+            sayable = any(is_myanmar_char(ch) or ch.isdigit() for ch in speech)
+        if not sayable:
+            # Punctuation alone (e.g. what is left of "Hello!!!") has nothing to pronounce.
+            raise NothingToSayError("The text contains nothing to say.")
+        return speech
 
     def _postprocess(self, samples: np.ndarray) -> np.ndarray:
         peak = float(np.max(np.abs(samples))) if samples.size else 0.0
@@ -82,10 +100,7 @@ class TextToSpeechService:
     def synthesize(self, text: str) -> SynthesisResult:
         """Blocking; call from a worker thread. Text should be one segment (a sentence)."""
         started = time.perf_counter()
-        speech = prepare_for_speech(text)
-        # Punctuation alone (e.g. what is left of "Hello!!!") has nothing to pronounce.
-        if not any(is_myanmar_char(ch) or ch.isdigit() for ch in speech):
-            raise NothingToSayError("The text contains nothing to say.")
+        speech = self._prepare(text)
         with self._slots:
             samples = self.synthesizer.synthesize(speech)
         if samples.size == 0:
@@ -124,3 +139,12 @@ def build_synthesizer(settings: Settings) -> SpeechSynthesizer:
             num_threads=settings.tts_num_threads,
         )
     raise ValueError(f"Unknown TTS engine: {settings.tts_engine!r}")
+
+
+def build_english_synthesizer(settings: Settings) -> SpeechSynthesizer:
+    """English answers (Piper). Imported lazily so tests never load the model."""
+    if settings.tts_en_engine == "piper":
+        from app.services.tts.piper_engine import PiperEngine
+
+        return PiperEngine(settings.tts_en_model_path, length_scale=settings.tts_en_length_scale)
+    raise ValueError(f"Unknown English TTS engine: {settings.tts_en_engine!r}")
