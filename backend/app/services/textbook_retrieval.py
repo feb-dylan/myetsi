@@ -1,6 +1,7 @@
 """TextbookRetrievalService: question -> relevant textbook passages (plan 6.5).
 
-Hybrid search per grade + subject:
+Hybrid search per grade + subject + language (a Burmese question only searches Burmese
+books, an English question only English books):
 - dense: multilingual-e5-small cosine similarity (meaning),
 - lexical: BM25 over Burmese syllables (exact terms, spelling variants),
 fused with reciprocal-rank fusion. A passage is a candidate only if it is similar enough
@@ -75,7 +76,7 @@ class TextbookRetrievalService:
         self.embedder = embedder
         self.top_k = top_k
         self.min_similarity = min_similarity
-        self._indexes: dict[tuple[int, str], _SubjectIndex] = {}
+        self._indexes: dict[tuple[int, str, str], _SubjectIndex] = {}
         self._version: tuple[int, object] | None = None
         self._checked_at = 0.0
         self._lock = threading.Lock()
@@ -89,19 +90,19 @@ class TextbookRetrievalService:
         return int(count), latest
 
     def reload(self) -> None:
-        indexes: dict[tuple[int, str], _SubjectIndex] = {}
+        indexes: dict[tuple[int, str, str], _SubjectIndex] = {}
         with self.sessions() as session:
             version = self._db_version(session)
             rows = session.execute(
-                select(TextbookChunk, Textbook.title, Grade.level, Subject.code)
+                select(TextbookChunk, Textbook.title, Grade.level, Subject.code, Textbook.language)
                 .join(Textbook, TextbookChunk.textbook_id == Textbook.id)
                 .join(Grade, Textbook.grade_id == Grade.id)
                 .join(Subject, Textbook.subject_id == Subject.id)
                 .order_by(Textbook.title, TextbookChunk.position)
             ).all()
-        grouped: dict[tuple[int, str], list[tuple[TextbookChunk, str]]] = {}
-        for chunk, title, level, code in rows:
-            grouped.setdefault((level, code), []).append((chunk, title))
+        grouped: dict[tuple[int, str, str], list[tuple[TextbookChunk, str]]] = {}
+        for chunk, title, level, code, language in rows:
+            grouped.setdefault((level, code, language or "my"), []).append((chunk, title))
 
         dim = self.embedder.dim if self.embedder else 0
         for key, items in grouped.items():
@@ -117,7 +118,7 @@ class TextbookRetrievalService:
             indexes[key] = _SubjectIndex(
                 passages=passages,
                 embeddings=embeddings,
-                bm25=BM25Index([p.content for p in passages]),
+                bm25=BM25Index([p.content for p in passages], language=key[2]),
                 titles=sorted({t for _, t in items}),
             )
         with self._lock:
@@ -136,22 +137,27 @@ class TextbookRetrievalService:
         if version != self._version:
             self.reload()
 
-    def textbook_titles(self, grade: int, subject: str) -> list[str]:
+    def textbook_titles(self, grade: int, subject: str, language: str = "my") -> list[str]:
         self._refresh_if_changed()
-        index = self._indexes.get((grade, subject))
+        index = self._indexes.get((grade, subject, language))
         return index.titles if index else []
 
-    def has_textbooks(self, grade: int, subject: str) -> bool:
-        return bool(self.textbook_titles(grade, subject))
+    def has_textbooks(self, grade: int, subject: str, language: str = "my") -> bool:
+        return bool(self.textbook_titles(grade, subject, language))
 
     # -- search --------------------------------------------------------------------------
 
     def retrieve_relevant_content(
-        self, question: str, grade: int, subject: str, top_k: int | None = None
+        self,
+        question: str,
+        grade: int,
+        subject: str,
+        top_k: int | None = None,
+        language: str = "my",
     ) -> list[Passage]:
         """Blocking (embedding runs on the CPU): call from a worker thread."""
         self._refresh_if_changed()
-        index = self._indexes.get((grade, subject))
+        index = self._indexes.get((grade, subject, language))
         if index is None or not question.strip():
             return []
         k = top_k or self.top_k

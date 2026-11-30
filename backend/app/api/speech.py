@@ -6,7 +6,7 @@ in memory only. It is never written to disk and is discarded after the request.
 
 import logging
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -74,8 +74,9 @@ async def validated_audio(
     return ValidatedAudio(data, declared_format, parse_content_type(content_type))
 
 
-def get_stt_service(request: Request) -> SpeechToTextService:
-    stt = getattr(request.app.state, "stt", None)
+def get_stt_service(request: Request, language: Literal["my", "en"] = "my") -> SpeechToTextService:
+    """`?language=en` uses the English recognizer (Whisper); default Burmese."""
+    stt = getattr(request.app.state, "stt_en" if language == "en" else "stt", None)
     if stt is None:
         raise _error(503, "asr_unavailable", "Speech recognition is not available right now.")
     return stt
@@ -120,7 +121,7 @@ async def transcribe_audio(
     stt: Annotated[SpeechToTextService, Depends(get_stt_service)],
     audio: Annotated[ValidatedAudio, Depends(validated_audio)],
 ) -> TranscriptionResponse:
-    """Burmese speech -> Myanmar Unicode text."""
+    """Burmese (default) or English (`?language=en`) speech -> text."""
     try:
         # CPU-bound: run in a worker thread so the event loop stays responsive.
         result = await run_in_threadpool(stt.transcribe, audio.data, audio.format)
@@ -133,7 +134,7 @@ async def transcribe_audio(
     return TranscriptionResponse(
         text=result.text,
         syllables=result.syllables,
-        language="my",
+        language="en" if result.language == "en" else "my",
         status="completed",
         duration_seconds=result.duration_seconds,
         processing_ms=result.processing_ms,
@@ -141,8 +142,9 @@ async def transcribe_audio(
     )
 
 
-def get_tts_service(request: Request) -> TextToSpeechService:
-    tts = getattr(request.app.state, "tts", None)
+def get_tts_service(request: Request, body: SynthesizeRequest) -> TextToSpeechService:
+    """The voice for the request's language: MyanmarTTS ("my") or Piper ("en")."""
+    tts = getattr(request.app.state, "tts_en" if body.language == "en" else "tts", None)
     if tts is None:
         raise _error(503, "tts_unavailable", "Speech synthesis is not available right now.")
     return tts
@@ -162,7 +164,7 @@ async def synthesize_speech(
     tts: Annotated[TextToSpeechService, Depends(get_tts_service)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Response:
-    """Burmese text -> WAV audio. Send one segment at a time (see /api/ai/ask)."""
+    """Burmese or English text -> WAV audio. Send one segment at a time."""
     text = body.text.strip()
     if not text:
         raise _error(422, "empty_text", "No text to speak.")

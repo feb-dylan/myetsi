@@ -67,6 +67,8 @@ describe('Main navigation', () => {
     await user.tab()
     expect(screen.getByRole('link', { name: 'အသံဖြင့် လေ့လာရန်' })).toHaveFocus()
     await user.tab()
+    expect(screen.getByRole('link', { name: 'အနှစ်ချုပ်နှင့် စာမေးပွဲ' })).toHaveFocus()
+    await user.tab()
     expect(screen.getByRole('link', { name: 'လေ့လာမှု စတင်ရန်' })).toHaveFocus()
   })
 })

@@ -80,6 +80,8 @@ describe('Learning page: session connection', () => {
       grade: 12,
       subject: 'myanmar',
       speak: true,
+      language: 'my',
+      mode: 'book',
       history: [],
     })
     expect(tutorStatus()).toHaveTextContent('မေးခွန်းကို အသံဖြင့် ဖြစ်စေ')
@@ -437,5 +439,57 @@ describe('Learning page: textbook answers', () => {
     expect(item).toHaveTextContent('ဤအဖြေကို ဖတ်စာအုပ်မှ ယူထားပါသည်')
     expect(item).not.toHaveTextContent('တိုက်စစ်ထားခြင်း မရှိပါ')
     expect(window.sessionStorage.getItem(STORAGE_KEY)).toContain('အခန်း ၂')
+  })
+})
+
+describe('Learning page: language and mode switches', () => {
+  const english = () => screen.getByRole('radio', { name: 'English' })
+  const burmese = () => screen.getByRole('radio', { name: 'မြန်မာ' })
+  const freeMode = () => screen.getByRole('radio', { name: 'အထွေထွေ ဗဟုသုတ' })
+
+  it('starts in Burmese and book mode, both as labelled radio groups', () => {
+    connect()
+    expect(screen.getByRole('group', { name: 'မေးခွန်းနှင့် အဖြေ ဘာသာစကား' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'အဖြေ ရယူရာနေရာ' })).toBeInTheDocument()
+    expect(burmese()).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'ဖတ်စာအုပ်မှ' })).toBeChecked()
+  })
+
+  it('switching to English tells the server, announces it and is remembered', async () => {
+    const user = userEvent.setup()
+    const { ws } = connect()
+    await user.click(english())
+    expect(ws.messages()).toContainEqual({ type: 'set_language', language: 'en' })
+    await waitFor(() => expect(polite()).toHaveTextContent('English ဘာသာဖြင့် မေးဖြေပါမည်'))
+    expect(window.localStorage.getItem('myetsi.answerLanguage')).toBe('en')
+  })
+
+  it('switching to free mode tells the server and labels answers as general knowledge', async () => {
+    const user = userEvent.setup()
+    const { ws } = connect()
+    await user.click(freeMode())
+    expect(ws.messages()).toContainEqual({ type: 'set_mode', mode: 'free' })
+    await user.type(questionBox(), 'What is a rainbow?{Enter}')
+    answer(ws, 1, 'A rainbow is light split by raindrops.', 0, { language: 'en', mode: 'free' })
+    const item = screen.getByText('A rainbow is light split by raindrops.')
+    expect(item).toHaveAttribute('lang', 'en')
+    expect(screen.getByText('အထွေထွေ ဗဟုသုတ အဖြေ ဖြစ်ပြီး ဖတ်စာအုပ်မှ မဟုတ်ပါ။')).toBeInTheDocument()
+    expect(screen.queryByText('ဤအဖြေကို ဖတ်စာအုပ်နှင့် တိုက်စစ်ထားခြင်း မရှိပါ။')).toBeNull()
+  })
+
+  it('a saved choice is sent in start after a reload', () => {
+    window.localStorage.setItem('myetsi.answerLanguage', 'en')
+    window.localStorage.setItem('myetsi.studyMode', 'free')
+    const { ws } = connect()
+    expect(ws.messages()[0]).toMatchObject({ type: 'start', language: 'en', mode: 'free' })
+    expect(english()).toBeChecked()
+  })
+
+  it('says to type when English voice questions are not available', async () => {
+    const user = userEvent.setup()
+    connect({ ...READY, asr_en: false })
+    expect(screen.queryByTestId('english-voice-missing')).toBeNull()
+    await user.click(english())
+    expect(screen.getByTestId('english-voice-missing')).toBeInTheDocument()
   })
 })

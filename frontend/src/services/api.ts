@@ -43,6 +43,22 @@ export const API_ERROR_CODES = [
   'accounts_unavailable',
   'wrong_password',
   'conversation_not_found',
+  // Library (summaries and quizzes)
+  'library_unavailable',
+  'forbidden',
+  'book_not_found',
+  'question_not_found',
+  'already_added',
+  'zawgyi',
+  'bad_encoding',
+  'no_text',
+  'bad_pdf',
+  'title_required',
+  'bad_document',
+  'tts_unavailable',
+  'synthesis_failed',
+  'text_too_long',
+  'nothing_to_say',
   // Client-side
   'network',
   'timeout',
@@ -137,7 +153,7 @@ async function send<T>(
   path: string,
   body: BodyInit | undefined,
   contentType: string | undefined,
-  { timeoutMs, signal }: PostOptions,
+  { timeoutMs, signal, headers = {} }: PostOptions & { headers?: Record<string, string> },
 ): Promise<T> {
   if (signal?.aborted) throw new ApiError('aborted')
   const controller = new AbortController()
@@ -153,7 +169,7 @@ async function send<T>(
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
-      headers: contentType ? { 'Content-Type': contentType } : {},
+      headers: contentType ? { ...headers, 'Content-Type': contentType } : headers,
       body,
       // Sends the httpOnly login cookie (also when the API is on its own subdomain, Phase 9).
       credentials: 'include',
@@ -185,12 +201,61 @@ function postAudio<T>(path: string, blob: Blob, timeoutMs: number): Promise<T> {
  */
 export function transcribeAudio(
   blob: Blob,
-  { timeoutMs = 90_000 }: { timeoutMs?: number } = {},
+  { timeoutMs = 90_000, language = 'my' }: { timeoutMs?: number; language?: 'my' | 'en' } = {},
 ): Promise<TranscriptionResult> {
-  return postAudio<TranscriptionResult>('/api/speech/transcribe', blob, timeoutMs)
+  const query = language === 'en' ? '?language=en' : ''
+  return postAudio<TranscriptionResult>(`/api/speech/transcribe${query}`, blob, timeoutMs)
+}
+
+/** One short piece of text -> WAV, in the Burmese (MyanmarTTS) or English (Piper) voice. */
+export async function synthesizeSpeech(
+  text: string,
+  language: 'my' | 'en',
+  { timeoutMs = 60_000, signal }: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<Blob> {
+  if (signal?.aborted) throw new ApiError('aborted')
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  const onAbort = () => controller.abort()
+  signal?.addEventListener('abort', onAbort)
+  let response: Response
+  try {
+    response = await fetch(`${BASE_URL}/api/speech/synthesize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, language }),
+      credentials: 'include',
+      signal: controller.signal,
+    })
+  } catch {
+    throw new ApiError(signal?.aborted ? 'aborted' : 'network')
+  } finally {
+    window.clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+  }
+  if (!response.ok) {
+    throw new ApiError(await readErrorCode(response), undefined, readRetryAfter(response))
+  }
+  return response.blob()
+}
+
+/** Upload a file as the raw request body (library books). */
+export function postFile<T>(path: string, file: File, timeoutMs = 300_000): Promise<T> {
+  return send<T>('POST', path, file, file.type || 'application/octet-stream', {
+    timeoutMs,
+    headers: { 'X-File-Name': encodeURIComponent(file.name) },
+  })
 }
 
 // --- AI tutor ---------------------------------------------------------------------------
+
+/** Language of questions and answers: Burmese or English. */
+export type AnswerLanguage = 'my' | 'en'
+export const ANSWER_LANGUAGES: readonly AnswerLanguage[] = ['my', 'en']
+
+/** "book": answers from the subject's textbook; "free": general-knowledge questions. */
+export type StudyMode = 'book' | 'free'
+export const STUDY_MODES: readonly StudyMode[] = ['book', 'free']
 
 export const SUBJECT_IDS = [
   'myanmar',

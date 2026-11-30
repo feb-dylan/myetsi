@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Literal
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config import Settings
-from app.core.curriculum import SUBJECTS, SUPPORTED_GRADES, SubjectId
+from app.core.curriculum import SUBJECTS, SUPPORTED_GRADES, Language, Mode, SubjectId
 from app.services.llm.base import (
     ChatMessage,
     LanguageModel,
@@ -155,6 +155,28 @@ def citation_sentence(sources: list[SourceRef]) -> str:
 
 NOT_IN_TEXTBOOK = "ဤအဖြေကို ဖတ်စာအုပ်ထဲတွင် ရှာမတွေ့သဖြင့် ဖတ်စာအုပ်နှင့် တိုက်စစ်ထားခြင်း မရှိပါ။"
 
+NOT_IN_TEXTBOOK_EN = (
+    "I did not find this in the textbook, so this answer is not checked against the textbook."
+)
+
+
+def citation_sentence_en(sources: list[SourceRef]) -> str:
+    """Spoken English reference built only from database metadata (never invented)."""
+    by_book: dict[tuple[str, str | None], list[int]] = {}
+    for s in sources:
+        pages = by_book.setdefault((s.textbook, s.chapter), [])
+        if s.page is not None and s.page not in pages:
+            pages.append(s.page)
+    parts = []
+    for (title, chapter), pages in by_book.items():
+        where = title + (f", {chapter}" if chapter else "")
+        if pages:
+            numbers = sorted(pages)
+            label = "page" if len(numbers) == 1 else "pages"
+            where += f", {label} " + " and ".join(str(p) for p in numbers)
+        parts.append(where)
+    return "This answer is based on " + "; ".join(parts) + "."
+
 
 # --- Service ------------------------------------------------------------------------------
 
@@ -171,10 +193,15 @@ class AITutorService:
         self.retrieval = retrieval
 
     async def _retrieve(
-        self, question: str, grade: int, subject: str, history: list[ConversationTurn]
+        self,
+        question: str,
+        grade: int,
+        subject: str,
+        history: list[ConversationTurn],
+        language: Language = "my",
     ) -> tuple[list["Passage"], bool]:
-        """(passages, subject has textbooks). Never fails the answer: a search error means
-        no passages, and the answer is then marked as not checked against a textbook."""
+        """(passages, subject has textbooks in this language). Never fails the answer: a
+        search error means no passages, and the answer is then marked as not checked."""
         if self.retrieval is None or not self.settings.rag_enabled:
             return [], False
         query = question
@@ -182,10 +209,10 @@ class AITutorService:
             previous = next((t.content for t in reversed(history) if t.role == "user"), "")
             query = f"{previous} {question}".strip()
         try:
-            if not self.retrieval.has_textbooks(grade, subject):
+            if not self.retrieval.has_textbooks(grade, subject, language):
                 return [], False
             passages = await run_in_threadpool(
-                self.retrieval.retrieve_relevant_content, query, grade, subject
+                self.retrieval.retrieve_relevant_content, query, grade, subject, None, language
             )
         except Exception:
             logger.exception("textbook retrieval failed")
@@ -243,18 +270,30 @@ class AITutorService:
         conversation_history: list[ConversationTurn] | None = None,
         *,
         spoken: bool = False,
+        language: Language = "my",
+        mode: Mode = "book",
     ) -> TutorAnswer:
         """Raises TutorInputError for bad input and LLMError subclasses for model failures.
 
         `spoken`: the question came from speech recognition and may contain recognition
         errors; the tutor then recovers the intended question and restates it.
+        `language`: "my" Burmese (default) or "en" English, for the answer, the textbook
+        searched and the citation. `mode`: "book" searches the textbook (default), "free"
+        answers general-knowledge questions without it.
         """
         subject_id = self._validate_course(grade, subject)
         question = self._validate_question(question)
         history = conversation_history or []
-        passages, has_textbooks = await self._retrieve(question, grade, subject_id, history)
+        passages: list[Passage] = []
+        has_textbooks = False
+        if mode == "book":
+            passages, has_textbooks = await self._retrieve(
+                question, grade, subject_id, history, language
+            )
 
-        system = build_system_prompt(grade, subject_id, spoken=spoken, passages=passages)
+        system = build_system_prompt(
+            grade, subject_id, spoken=spoken, passages=passages, language=language, mode=mode
+        )
         messages = [
             ChatMessage("system", system),
             *self._prepare_history(history),
@@ -281,17 +320,21 @@ class AITutorService:
         ]
         grounded = bool(sources)
         # Honesty rules: cite real sources, and say when a textbook exists but did not help.
+        english = language == "en"
         if grounded:
-            answer = f"{answer}\n\n{citation_sentence(sources)}"
+            cite = citation_sentence_en(sources) if english else citation_sentence(sources)
+            answer = f"{answer}\n\n{cite}"
         elif has_textbooks:
-            answer = f"{answer}\n\n{NOT_IN_TEXTBOOK}"
+            answer = f"{answer}\n\n{NOT_IN_TEXTBOOK_EN if english else NOT_IN_TEXTBOOK}"
 
         # Metadata only: the question and answer are student data and are not logged.
         logger.info(
-            "tutor answered: grade=%d subject=%s history=%d passages=%d used=%d "
-            "latency=%dms truncated=%s",
+            "tutor answered: grade=%d subject=%s lang=%s mode=%s history=%d passages=%d "
+            "used=%d latency=%dms truncated=%s",
             grade,
             subject_id,
+            language,
+            mode,
             len(messages) - 2,
             len(passages),
             len(sources),

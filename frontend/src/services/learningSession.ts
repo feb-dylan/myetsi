@@ -6,7 +6,7 @@
  * Reconnects automatically with back-off. After reconnecting it sends `start` again with
  * the conversation history kept in the browser, so the conversation continues.
  */
-import type { Grade, HistoryMessage, SubjectId } from './api'
+import type { AnswerLanguage, Grade, HistoryMessage, StudyMode, SubjectId } from './api'
 
 export const SESSION_PATH = '/ws/learning-session'
 
@@ -28,6 +28,9 @@ export type ServerMessage =
       session_id: string
       asr: boolean
       tts: boolean
+      /** English speech recognition (Whisper) and English voice (Piper) are available. */
+      asr_en?: boolean
+      tts_en?: boolean
       tutor: boolean
       /** Phase 7: the login cookie was recognised. */
       signed_in?: boolean
@@ -48,6 +51,8 @@ export type ServerMessage =
       /** Textbook passages the answer used (from the database). */
       sources?: TextbookSource[]
       segments: number
+      language?: AnswerLanguage
+      mode?: StudyMode
     }
   | { type: 'audio'; turn: number; index: number; total: number; duration: number }
   | { type: 'audio_error'; turn: number; index: number; code: string }
@@ -57,6 +62,8 @@ export type ServerMessage =
   | { type: 'reset' }
   | { type: 'subject'; subject: SubjectId }
   | { type: 'speak'; speak: boolean }
+  | { type: 'language'; language: AnswerLanguage }
+  | { type: 'mode'; mode: StudyMode }
   | { type: 'pong' }
 
 export interface StartPayload {
@@ -64,6 +71,10 @@ export interface StartPayload {
   subject: SubjectId
   /** false = text answers only (no speech synthesis on the server). */
   speak: boolean
+  /** Language of questions and answers ("my" Burmese, "en" English). */
+  language: AnswerLanguage
+  /** "book": answers from the textbook; "free": general knowledge. */
+  mode: StudyMode
   history: HistoryMessage[]
   /** Signed-in students: keep adding to this saved conversation. */
   conversation_id?: string

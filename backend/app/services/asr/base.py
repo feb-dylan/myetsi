@@ -10,6 +10,8 @@ class SpeechRecognizer(ABC):
     name: str = "unknown"
     #: Sample rate the engine expects; the service resamples to it.
     sample_rate: int = 16_000
+    #: Language the engine recognizes ("my" Burmese, "en" English).
+    language: str = "my"
 
     @abstractmethod
     def recognize(self, samples: np.ndarray) -> list[str]:

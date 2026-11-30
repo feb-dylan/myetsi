@@ -11,7 +11,11 @@ export const MAIN_CONTENT_ID = 'main-content'
 const NAV_ITEMS = [
   { to: '/', key: 'nav.home' },
   { to: '/learn', key: 'nav.learning' },
+  { to: '/study', key: 'nav.study' },
 ] as const
+
+/** Helpers (accounts with the admin role) manage the library's books. */
+const HELPER_ITEMS = [{ to: '/library', key: 'nav.library' }] as const
 
 const SIGNED_IN_ITEMS = [
   { to: '/history', key: 'nav.history' },
@@ -54,8 +58,11 @@ export function Layout() {
   }
 
   // Account links appear once we know whether a student is signed in (no flicker).
-  const accountItems =
-    auth.status === 'signedIn' ? SIGNED_IN_ITEMS : auth.status === 'guest' ? GUEST_ITEMS : []
+  const isHelper = auth.status === 'signedIn' && auth.student?.user.role === 'admin'
+  const accountItems = [
+    ...(isHelper ? HELPER_ITEMS : []),
+    ...(auth.status === 'signedIn' ? SIGNED_IN_ITEMS : auth.status === 'guest' ? GUEST_ITEMS : []),
+  ]
 
   return (
     <div className="flex min-h-screen flex-col">

@@ -50,6 +50,19 @@ class Settings(BaseSettings):
     max_concurrent_syntheses: int = 1
     tts_rate_limit_per_client_per_minute: int = 60
 
+    # --- English speech (questions and answers in English) ---
+    # Speech-to-text: Whisper (faster-whisper, CTranslate2 int8 on the CPU). "none" = English
+    # voice questions are off (typed English questions still work).
+    asr_en_engine: Literal["whisper", "none"] = "whisper"
+    # base.en: ~1.3 s per question on the dev laptop. small.en is a little more accurate with
+    # accents but ~3x slower (~4 s): set ASR_EN_MODEL_DIR=models/faster-whisper-small.en.
+    asr_en_model_dir: Path = Path("models/faster-whisper-base.en")
+    asr_en_beam_size: int = 1  # 1 = greedy (fastest on a CPU)
+    # Text-to-speech: Piper (ONNX). "none" = English answers are text only.
+    tts_en_engine: Literal["piper", "none"] = "piper"
+    tts_en_model_dir: Path = Path("models/piper-en_US-ljspeech-medium")
+    tts_en_length_scale: float = 1.0  # > 1 speaks slower
+
     # --- Database ---
     # Relative SQLite paths are resolved against backend/. Deployment: Supabase PostgreSQL URL.
     database_url: str = "sqlite:///data/myetsi.db"
@@ -92,6 +105,13 @@ class Settings(BaseSettings):
     tutor_max_message_chars: int = 3000
     tutor_max_history_messages: int = 8
     tutor_max_history_chars: int = 6000
+    # --- Library: summaries and quizzes (made once per book, after a helper uploads it) ---
+    library_max_upload_bytes: int = 20 * 1024 * 1024
+    # Gap between the AI requests that prepare a book, so students can still ask questions
+    # meanwhile (the free limit is shared). 12 s = at most 5 of the 10 requests a minute.
+    study_seconds_between_requests: float = 12.0
+    study_max_tokens: int = 2500
+
     # Questions per minute. Global default = SEA-LION free limit (10/min for the whole app).
     # 0 disables a limit.
     tutor_rate_limit_per_client_per_minute: int = 5
@@ -156,6 +176,16 @@ class Settings(BaseSettings):
     @property
     def tts_model_path(self) -> Path:
         path = self.tts_model_dir
+        return path if path.is_absolute() else BACKEND_DIR / path
+
+    @property
+    def asr_en_model_path(self) -> Path:
+        path = self.asr_en_model_dir
+        return path if path.is_absolute() else BACKEND_DIR / path
+
+    @property
+    def tts_en_model_path(self) -> Path:
+        path = self.tts_en_model_dir
         return path if path.is_absolute() else BACKEND_DIR / path
 
 

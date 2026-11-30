@@ -59,6 +59,18 @@ ErrorCode = Literal[
     "accounts_unavailable",
     "wrong_password",
     "conversation_not_found",
+    # Library (summaries and quizzes)
+    "library_unavailable",
+    "forbidden",
+    "book_not_found",
+    "question_not_found",
+    "already_added",
+    "zawgyi",
+    "bad_encoding",
+    "no_text",
+    "bad_pdf",
+    "title_required",
+    "bad_document",
 ]
 
 

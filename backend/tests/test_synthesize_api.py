@@ -128,9 +128,15 @@ def test_synthesize_input_errors(make_client, text, code):
 
 
 def test_wrong_language_is_invalid_request(make_client):
-    response = make_client(FakeSynthesizer()).post(URL, json={"text": "ရေ", "language": "en"})
+    response = make_client(FakeSynthesizer()).post(URL, json={"text": "ရေ", "language": "fr"})
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "invalid_request"
+
+
+def test_english_without_english_voice_is_503(make_client):
+    response = make_client(FakeSynthesizer()).post(URL, json={"text": "Hi.", "language": "en"})
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "tts_unavailable"
 
 
 def test_engine_failure_is_500(make_client):

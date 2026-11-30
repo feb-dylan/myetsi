@@ -12,6 +12,7 @@ import { linkClass } from '../../components/Form/styles'
 import { PageHeading } from '../../components/PageHeading/PageHeading'
 import { AnswerAudioControls } from '../../components/Tutor/AnswerAudioControls'
 import { Conversation } from '../../components/Tutor/Conversation'
+import { LanguageModeSwitch } from '../../components/Tutor/LanguageModeSwitch'
 import { QuestionForm } from '../../components/Tutor/QuestionForm'
 import { SubjectPicker } from '../../components/Tutor/SubjectPicker'
 import { ShortcutHelp } from '../../components/VoiceControls/ShortcutHelp'
@@ -19,14 +20,25 @@ import { VoiceControls } from '../../components/VoiceControls/VoiceControls'
 import { useAnswerAudio } from '../../hooks/useAnswerAudio'
 import { useLearningSession } from '../../hooks/useLearningSession'
 import { updateProfile } from '../../services/account'
-import { VISIBLE_SUBJECT_IDS, type Grade, type SubjectId } from '../../services/api'
+import {
+  VISIBLE_SUBJECT_IDS,
+  type AnswerLanguage,
+  type Grade,
+  type StudyMode,
+  type SubjectId,
+} from '../../services/api'
 import type { Stage } from '../../services/learningSession'
 import {
+  LANGUAGE_STORAGE_KEY,
+  loadAnswerLanguage,
+  loadStudyMode,
+  MODE_STORAGE_KEY,
   readStorage,
   rememberSpeak,
   rememberSubject,
   SPEAK_STORAGE_KEY,
   SUBJECT_STORAGE_KEY,
+  writeStorage,
 } from '../../services/preferences'
 
 const GRADE: Grade = 12
@@ -105,6 +117,8 @@ export function LearningPage() {
 
   const [subject, setSubject] = useState<SubjectId>(loadSubject)
   const [speak, setSpeak] = useState(() => readStorage(SPEAK_STORAGE_KEY) !== 'false')
+  const [language, setLanguage] = useState<AnswerLanguage>(loadAnswerLanguage)
+  const [mode, setMode] = useState<StudyMode>(loadStudyMode)
   const [status, setStatus] = useState<StatusMessage>({ key: 'session.connecting' })
   const latestAnswerRef = useRef<HTMLDivElement>(null)
   const speakBoxRef = useRef<HTMLInputElement>(null)
@@ -145,6 +159,8 @@ export function LearningPage() {
     grade: GRADE,
     subject,
     speak,
+    language,
+    mode,
     audio,
     onOpen: (reconnected) =>
       say({ key: reconnected ? 'session.reconnected' : 'tutor.status.idle' }),
@@ -223,14 +239,32 @@ export function LearningPage() {
     [session],
   )
 
-  const ttsAvailable = session.capabilities?.tts !== false
+  const caps = session.capabilities
+  const ttsAvailable = (language === 'en' ? caps?.ttsEn : caps?.tts) !== false
   /** The Burmese voice skips English words, so English answers are best read by the screen reader. */
-  const showEnglishTip = subject === 'english' && speak && ttsAvailable
+  const showEnglishTip = language === 'my' && subject === 'english' && speak && ttsAvailable
+  /** English voice questions need Whisper on the server; typing always works. */
+  const englishVoiceMissing = language === 'en' && caps?.asrEn === false
 
   function changeSubject(next: SubjectId) {
     setSubject(next)
     rememberSubject(next)
-    if (next === 'english' && speak && ttsAvailable) announce(t('tutor.englishTip'))
+    if (language === 'my' && next === 'english' && speak && ttsAvailable) {
+      announce(t('tutor.englishTip'))
+    }
+  }
+
+  function changeLanguage(next: AnswerLanguage) {
+    setLanguage(next)
+    writeStorage(LANGUAGE_STORAGE_KEY, next)
+    audio.stop() // the old answer is in the other language
+    announce(t(`tutor.languageChanged.${next}`))
+  }
+
+  function changeMode(next: StudyMode) {
+    setMode(next)
+    writeStorage(MODE_STORAGE_KEY, next)
+    announce(t(`tutor.modeChanged.${next}`))
   }
 
   function changeSpeak(next: boolean) {
@@ -292,7 +326,6 @@ export function LearningPage() {
 
   const isError = status.politeness === 'assertive'
   const showAudioControls = audio.hasAudio || audio.state === 'waiting'
-  const caps = session.capabilities
 
   return (
     <>
@@ -339,6 +372,17 @@ export function LearningPage() {
           {t('tutor.subjectTitle')}
         </h2>
         <SubjectPicker grade={GRADE} subject={subject} onSubjectChange={changeSubject} />
+        <LanguageModeSwitch
+          language={language}
+          mode={mode}
+          onLanguageChange={changeLanguage}
+          onModeChange={changeMode}
+        />
+        {englishVoiceMissing && (
+          <p data-testid="english-voice-missing" className="mt-3 text-base font-bold">
+            {t('tutor.englishVoiceUnavailable')}
+          </p>
+        )}
         <div className="mt-4 flex items-start gap-3">
           <input
             ref={speakBoxRef}

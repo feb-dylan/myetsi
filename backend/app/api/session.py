@@ -13,7 +13,13 @@ Client -> server
         is not this student's.
         `speak` (optional, default true): false = text answers only, no speech synthesis
         (e.g. the student prefers their own screen reader voice).
+        `language` (optional, default "my"): "my" Burmese or "en" English, for spoken
+        questions (Burmese ASR or Whisper), answers, the textbook searched and the voice.
+        `mode` (optional, default "book"): "book" answers from the textbook, "free" answers
+        general-knowledge questions without it.
     {"type": "set_subject", "subject": "physics"}
+    {"type": "set_language", "language": "en"}
+    {"type": "set_mode", "mode": "free"}
     {"type": "set_speak", "speak": false}
     {"type": "ask_text", "question": "...", "turn": 7}
     {"type": "ask_audio", "mime": "audio/webm", "turn": 8}   then ONE binary frame (recording)
@@ -24,13 +30,14 @@ Client -> server
     {"type": "ping"}
 
 Server -> client (every turn message carries "turn", so the client can drop stale ones)
-    {"type": "ready", "session_id", "asr", "tts", "tutor", "signed_in", "saving",
-     "conversation_id"}
+    {"type": "ready", "session_id", "asr", "tts", "asr_en", "tts_en", "tutor", "signed_in",
+     "saving", "conversation_id", "language", "mode"}
         `saving`: this student's questions and answers are saved (signed in and "Save my
         history" on). `conversation_id`: the saved conversation being continued, or null.
     {"type": "status", "turn", "stage": "transcribing" | "thinking" | "speaking"}
     {"type": "transcript", "turn", "text"}
-    {"type": "answer", "turn", "answer", "truncated", "grounded", "segments"}
+    {"type": "answer", "turn", "answer", "truncated", "grounded", "segments", "language",
+     "mode"}
     {"type": "audio", "turn", "index", "total", "duration"}   followed by ONE binary WAV frame
     {"type": "audio_error", "turn", "index", "code"}   speech failed; the text answer stands
     {"type": "saved", "turn", "conversation_id"}   the question and answer were saved
@@ -60,7 +67,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from app.api.conversation import consume_tutor_quota
 from app.core.config import Settings, get_settings
-from app.core.curriculum import SUPPORTED_GRADES, SubjectId
+from app.core.curriculum import SUPPORTED_GRADES, Language, Mode, SubjectId
 from app.core.origins import origin_allowed
 from app.core.rate_limit import client_key
 from app.schemas.conversation import MAX_HISTORY_ITEMS, MAX_MESSAGE_CHARS, HistoryMessage
@@ -72,7 +79,6 @@ from app.services.llm.base import LLMError, LLMRateLimitedError
 from app.services.speech_to_text import SpeechToTextService
 from app.services.text_to_speech import NothingToSayError, TextToSpeechService
 from app.utils.audio import AudioFormat, format_for_content_type, sniff_format
-from app.utils.speech_text import speech_segments
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -94,6 +100,18 @@ class StartMessage(BaseModel):
     history: list[HistoryMessage] = Field(default_factory=list, max_length=MAX_HISTORY_ITEMS)
     speak: bool = True
     conversation_id: uuid.UUID | None = None
+    language: Language = "my"
+    mode: Mode = "book"
+
+
+class SetLanguageMessage(BaseModel):
+    type: Literal["set_language"]
+    language: Language
+
+
+class SetModeMessage(BaseModel):
+    type: Literal["set_mode"]
+    mode: Mode
 
 
 class SetSpeakMessage(BaseModel):
@@ -126,6 +144,8 @@ ClientMessage = Annotated[
     StartMessage
     | SetSubjectMessage
     | SetSpeakMessage
+    | SetLanguageMessage
+    | SetModeMessage
     | AskTextMessage
     | AskAudioMessage
     | SimpleMessage,
@@ -202,6 +222,8 @@ class LearningSession:
         self.subject: SubjectId = "myanmar"
         self.history: list[ConversationTurn] = []
         self.speak_answers = True
+        self.language: Language = "my"
+        self.mode: Mode = "book"
         self.turn = 0
         self.task: asyncio.Task[None] | None = None
         self.task_turn = 0
@@ -324,6 +346,12 @@ class LearningSession:
         if isinstance(message, SetSpeakMessage):
             self.speak_answers = message.speak
             await self.send({"type": "speak", "speak": self.speak_answers})
+        elif isinstance(message, SetLanguageMessage):
+            self.language = message.language
+            await self.send({"type": "language", "language": self.language})
+        elif isinstance(message, SetModeMessage):
+            self.mode = message.mode
+            await self.send({"type": "mode", "mode": self.mode})
         elif isinstance(message, SetSubjectMessage):
             changed = message.subject != self.subject
             self.subject = message.subject
@@ -355,6 +383,8 @@ class LearningSession:
         self.grade = message.grade
         self.subject = message.subject
         self.speak_answers = message.speak
+        self.language = message.language
+        self.mode = message.mode
         self.history = [
             ConversationTurn(m.role, m.content) for m in message.history if m.content.strip()
         ][-MAX_SESSION_HISTORY:]
@@ -373,11 +403,15 @@ class LearningSession:
                 "session_id": self.session_id,
                 "asr": self.state.stt is not None,
                 "tts": self.state.tts is not None,
+                "asr_en": getattr(self.state, "stt_en", None) is not None,
+                "tts_en": getattr(self.state, "tts_en", None) is not None,
                 "tutor": self.state.tutor is not None,
                 "max_audio_bytes": self.settings.max_upload_bytes,
                 "signed_in": self.account is not None,
                 "saving": self.saving,
                 "conversation_id": str(self.conversation_id) if self.conversation_id else None,
+                "language": self.language,
+                "mode": self.mode,
             }
         )
 
@@ -456,8 +490,8 @@ class LearningSession:
             ]
             self.history = self.history[-MAX_SESSION_HISTORY:]
 
-            tts: TextToSpeechService | None = self.state.tts if self.speak_answers else None
-            segments = speech_segments(answer.answer) if tts else []
+            tts = self.voice() if self.speak_answers else None
+            segments = tts.segments(answer.answer) if tts else []
             await self.send(
                 {
                     "type": "answer",
@@ -470,6 +504,8 @@ class LearningSession:
                         for s in answer.sources
                     ],
                     "segments": len(segments),
+                    "language": self.language,
+                    "mode": self.mode,
                 }
             )
             await self.save_exchange(turn, question, audio is not None, answer)
@@ -496,8 +532,16 @@ class LearningSession:
             logger.exception("session %s turn failed", self.session_id)
             await self.send_error("server", turn, stage=stage)
 
+    def voice(self) -> TextToSpeechService | None:
+        """The voice for the current language (MyanmarTTS or Piper)."""
+        if self.language == "en":
+            return getattr(self.state, "tts_en", None)
+        return self.state.tts
+
     async def transcribe(self, data: bytes, fmt: AudioFormat) -> str:
-        stt: SpeechToTextService | None = self.state.stt
+        stt: SpeechToTextService | None = (
+            getattr(self.state, "stt_en", None) if self.language == "en" else self.state.stt
+        )
         if stt is None:
             raise TurnError("asr_unavailable")
         try:
@@ -515,7 +559,13 @@ class LearningSession:
             raise TurnError("llm_unavailable")
         try:
             return await tutor.generate_answer(
-                question, self.grade, self.subject, self.history, spoken=spoken
+                question,
+                self.grade,
+                self.subject,
+                self.history,
+                spoken=spoken,
+                language=self.language,
+                mode=self.mode,
             )
         except TutorInputError as exc:
             raise TurnError(exc.code) from exc

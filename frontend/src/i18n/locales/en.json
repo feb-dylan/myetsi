@@ -14,7 +14,9 @@
     "settings": "Settings",
     "signIn": "Sign in",
     "register": "Create account",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "study": "Summaries and quiz",
+    "library": "Library"
   },
   "pages": {
     "home": {
@@ -37,6 +39,12 @@
     },
     "conversation": {
       "title": "Saved conversation"
+    },
+    "study": {
+      "title": "Summaries and quiz"
+    },
+    "library": {
+      "title": "Library (helpers)"
     }
   },
   "home": {
@@ -179,7 +187,34 @@
     "englishTip": "English lessons: the MyanmarTTS voice cannot say English words and skips them. To hear English answers in full, turn off spoken answers and let your screen reader read them.",
     "englishTipButton": "Use my screen reader for answers",
     "englishTipDone": "Spoken answers are off. Your screen reader will read the answers.",
-    "fromTextbook": "This answer is based on the textbook."
+    "fromTextbook": "This answer is based on the textbook.",
+    "languageLabel": "Question and answer language",
+    "languageHint": "Ask in Burmese or English and hear the answer in the same language. You can change it at any time.",
+    "languages": {
+      "my": "မြန်မာ",
+      "en": "English"
+    },
+    "modeLabel": "Where answers come from",
+    "modes": {
+      "book": {
+        "label": "From the textbook",
+        "hint": "Answers come from the textbook and name the page."
+      },
+      "free": {
+        "label": "General knowledge",
+        "hint": "Ask about anything. Answers are not from the textbook."
+      }
+    },
+    "languageChanged": {
+      "my": "Questions and answers are now in Burmese.",
+      "en": "Questions and answers are now in English. Speak or type in English."
+    },
+    "modeChanged": {
+      "book": "Answers now come from the textbook.",
+      "free": "Answers now come from general knowledge."
+    },
+    "freeAnswer": "General knowledge answer, not from the textbook.",
+    "englishVoiceUnavailable": "Asking in English by voice is not available yet. Please type your question."
   },
   "session": {
     "connecting": "Connecting to the server…",
@@ -317,5 +352,90 @@
     "backToHistory": "Back to my history",
     "started": "Started {{date}}",
     "askedByVoice": "(asked by voice)"
+  },
+  "study": {
+    "intro": "Choose a book and a chapter, then listen to the summary or take a quiz. The voice reads in the book's language.",
+    "loadingBooks": "Loading books…",
+    "noBooks": "No books yet. A helper needs to add books in the Library.",
+    "loadFailed": "Could not load. Check the internet connection and try again.",
+    "chooseBook": "Choose a book",
+    "chooseChapter": "Choose a chapter",
+    "chapter": "Chapter",
+    "wholeBook": "The whole book",
+    "noChapterName": "No chapter name",
+    "ready": "Ready",
+    "preparing": "Still being prepared ({{done}} of {{total}} parts)",
+    "speak": "Read aloud with the voice",
+    "summarize": "Hear the summary",
+    "quiz": "Start the quiz",
+    "loading": "Loading…",
+    "summaryReady": "The summary is ready.",
+    "noSummary": "There is no summary for this chapter yet.",
+    "noQuiz": "There are no questions for this chapter yet.",
+    "summaryTitle": "Summary: {{title}}",
+    "quizTitle": "Quiz: {{title}}",
+    "page": "Page {{page}}",
+    "pages": "Pages {{first}}–{{last}}",
+    "back": "Back to choosing a book",
+    "voiceFailed": "The voice could not read this. You can read the text with your screen reader."
+  },
+  "quiz": {
+    "questionOf": "Question {{n}} of {{total}}",
+    "choices": "Answer choices",
+    "howToAnswer": "Say your answer (A, B, C or D, or က, ခ, ဂ, ဃ), choose a button, or press Alt+Shift+1 to 4.",
+    "readAgain": "Read the question again",
+    "checking": "Checking your answer…",
+    "checkFailed": "Could not check the answer. Please try again.",
+    "correct": "Correct",
+    "wrong": "Not quite",
+    "rightAnswer": "right answer",
+    "yourAnswer": "your answer",
+    "page": "Read more on page {{page}}.",
+    "next": "Next question",
+    "finish": "See my score",
+    "score": "You got {{score}} out of {{total}} right",
+    "again": "Try another quiz",
+    "back": "Back to choosing a book",
+    "pages": "Read more on pages {{first}} to {{last}}."
+  },
+  "library": {
+    "intro": "Add a book (PDF, .txt or .md). Burmese or English is detected automatically. After you add it, the AI prepares summaries and quiz questions (this takes a few minutes).",
+    "helpersOnly": "Only helpers can use this page.",
+    "uploadTitle": "Add a book",
+    "file": "File",
+    "fileHint": "A PDF, .txt or .md file (up to 20 MB). Burmese text must be Unicode.",
+    "bookTitle": "Book title",
+    "bookTitleHint": "This name is read out when the tutor cites the book.",
+    "upload": "Add book",
+    "uploading": "Adding the book…",
+    "uploaded": "{{title}} was added. Summaries and questions are being prepared.",
+    "booksTitle": "Books",
+    "prepare": "Prepare summaries and questions",
+    "preparing": "Queued for preparation.",
+    "delete": "Delete book",
+    "deleteConfirm": "Delete {{title}} and its summaries and questions?",
+    "deleted": "{{title}} was deleted.",
+    "status": {
+      "none": "Summaries and questions not prepared yet.",
+      "queued": "Waiting to be prepared ({{done}} of {{total}} parts).",
+      "working": "Being prepared ({{done}} of {{total}} parts).",
+      "ready": "Ready ({{done}} of {{total}} parts).",
+      "failed": "Preparation failed ({{done}} of {{total}} parts). Try again."
+    },
+    "errors": {
+      "noFile": "Choose a file.",
+      "noTitle": "Type the book title.",
+      "already_added": "This file has already been added.",
+      "zawgyi": "This file is in Zawgyi. Convert it to Unicode first.",
+      "bad_encoding": "Text files must be UTF-8.",
+      "no_text": "No text could be read from the file. (It may be a scanned PDF.)",
+      "bad_pdf": "The PDF could not be opened.",
+      "unsupported_type": "Only PDF, .txt or .md files can be added.",
+      "too_large": "The file is too large (up to 20 MB).",
+      "forbidden": "Only helpers can add books.",
+      "not_authenticated": "Please sign in.",
+      "empty": "The file is empty.",
+      "other": "The book could not be added. Please try again."
+    }
   }
 }

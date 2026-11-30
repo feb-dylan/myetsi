@@ -63,12 +63,13 @@ def cmd_add(args: argparse.Namespace) -> int:
                 page_offset=args.page_offset,
                 ocr=False if args.no_ocr else None,
                 embedder=_embedder(),
+                language=args.language,
             )
         except DocumentError as exc:
             print(f"Not added: {exc}", file=sys.stderr)
             return 1
     doc = result.document
-    print(f"Added {result.textbook_id}")
+    print(f"Added {result.textbook_id} (language: {result.language})")
     print(f"  pages: {doc.pages_with_text}/{doc.pages_total} with text, {doc.pages_ocr} via OCR")
     if doc.skipped_pages:
         shown = ", ".join(map(str, doc.skipped_pages[:20]))
@@ -89,7 +90,7 @@ def cmd_list(_: argparse.Namespace) -> int:
     for b in books:
         flag = "" if b.embedded else "  [no embeddings: keyword search only]"
         print(
-            f"{b.id}  G{b.grade} {b.subject:<12} {b.title}  "
+            f"{b.id}  G{b.grade} {b.subject:<12} [{b.language}] {b.title}  "
             f"({b.chunks} chunks, {b.pages} pages){flag}"
         )
     return 0
@@ -126,6 +127,9 @@ def main() -> int:
     add.add_argument("--edition")
     add.add_argument("--page-offset", type=int, default=0)
     add.add_argument("--no-ocr", action="store_true", help="never OCR scanned pages")
+    add.add_argument(
+        "--language", choices=["my", "en"], help="book language (default: detected from text)"
+    )
     add.set_defaults(func=cmd_add)
 
     sub.add_parser("list", help="list textbooks").set_defaults(func=cmd_list)

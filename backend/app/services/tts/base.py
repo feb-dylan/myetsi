@@ -10,6 +10,8 @@ class SpeechSynthesizer(ABC):
     name: str = "unknown"
     #: Sample rate of the waveform `synthesize` returns.
     sample_rate: int = 22_050
+    #: Language the engine speaks ("my" Burmese, "en" English).
+    language: str = "my"
 
     @abstractmethod
     def synthesize(self, text: str) -> np.ndarray:
