@@ -26,6 +26,7 @@ from app.services.speech_to_text import SpeechToTextService, build_recognizer
 from app.services.students import StudentService
 from app.services.text_to_speech import TextToSpeechService, build_synthesizer
 from app.services.textbook_retrieval import TextbookRetrievalService
+from app.web import add_security_headers, mount_frontend
 
 logger = logging.getLogger("app")
 # Uvicorn configures only its own loggers; make app.* INFO logs (e.g. ASR load errors) visible.
@@ -133,7 +134,13 @@ def build_retrieval(settings: Settings) -> TextbookRetrievalService:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="MyETSI API", version="0.5.0", lifespan=lifespan)
+    # Production hides the interactive API docs (nobody needs them on the students' site).
+    docs = (
+        {}
+        if not settings.is_production
+        else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    )
+    app = FastAPI(title="MyETSI API", version="0.9.0", lifespan=lifespan, **docs)
     app.state.stt = None
     app.state.tutor = None
     app.state.tts = None
@@ -148,8 +155,8 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        # Development is same-origin (Vite proxy). Phase 9 (separate API domain) needs
-        # allow_credentials=True so the login cookie is sent; see CLAUDE.md.
+        # Same-origin in development (Vite proxy) and Phase 9 (this server also serves the
+        # website), so no cross-site credentials are needed.
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
@@ -165,6 +172,12 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    add_security_headers(app)
+    # Last: the website's catch-all route must not shadow any API route.
+    dist = settings.frontend_dist_path
+    if dist is not None and not mount_frontend(app, dist):
+        logger.warning("FRONTEND_DIST_DIR has no index.html (%s): run `npm run build`", dist)
 
     return app
 

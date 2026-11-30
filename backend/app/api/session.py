@@ -61,6 +61,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from app.api.conversation import consume_tutor_quota
 from app.core.config import Settings, get_settings
 from app.core.curriculum import SUPPORTED_GRADES, SubjectId
+from app.core.origins import origin_allowed
 from app.core.rate_limit import client_key
 from app.schemas.conversation import MAX_HISTORY_ITEMS, MAX_MESSAGE_CHARS, HistoryMessage
 from app.services.accounts import AccountInfo
@@ -573,8 +574,12 @@ async def learning_session(ws: WebSocket) -> None:
     settings = get_settings()
     # Browsers do not apply CORS to WebSockets: check the Origin ourselves, so another
     # website cannot open a session (and spend our quota) from a student's browser.
-    origin = ws.headers.get("origin")
-    if origin is not None and origin not in settings.cors_origins:
+    if not origin_allowed(
+        ws.headers.get("origin"),
+        ws.headers.get("host"),
+        allowed=settings.cors_origins,
+        allow_same_origin=settings.allow_same_origin,
+    ):
         await ws.close(code=1008, reason="origin not allowed")
         return
     await ws.accept()

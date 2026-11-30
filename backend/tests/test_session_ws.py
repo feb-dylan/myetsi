@@ -324,6 +324,14 @@ def test_other_origins_are_refused(setup):
     assert info.value.code == 1008
 
 
+def test_same_address_origin_is_allowed(setup):
+    # Phase 9: the site is served by this server under a tunnel address that changes on
+    # every start, so an Origin equal to the request's Host is accepted.
+    client, _ = setup()
+    with client.websocket_connect(PATH, headers={"origin": "https://testserver"}) as ws:
+        assert start(ws)["type"] == "ready"
+
+
 class SlowModel(FakeModel):
     """Blocks until released, so a turn can be interrupted mid-way."""
 

@@ -58,7 +58,7 @@ Open **http://localhost:5173/learn**.
 
 ```powershell
 cd C:\Users\paing\Desktop\Projects\myetsi\backend
-pytest                  # expect: 360 passed (includes the real ASR, TTS and e5 models)
+pytest                  # expect: 407 passed (includes the real ASR, TTS and e5 models)
 ruff check .
 
 cd ..\frontend
@@ -212,7 +212,7 @@ accessibility checks, and stage timings on every question.
 | 8.5 | NVDA + Chrome and NVDA + Firefox, monitor off: steps 5.1-5.6 and 7.2-7.7. TalkBack + Chrome on Android: the same. | Every control named, every status change read, nothing needs sight. |
 | 8.6 | Sessions with visually impaired students: [USER_TESTING.md](USER_TESTING.md). | Problems listed by severity; fix blockers and majors first. |
 | 8.6b | On `/learn` choose **English** with "Speak answers aloud" on. | The screen reader announces the English tip. Press its button: spoken answers turn off, focus is on the checkbox, and the next answer is read by the screen reader, English words included. |
-| 8.7 | On the deployed server (Phase 9): watch the per-question `timings` log lines. | First sound and total times close to PERFORMANCE.md. |
+| 8.7 | On the laptop server (`scripts.serve`, Phase 9): watch the per-question `timings` log lines. | First sound and total times close to PERFORMANCE.md. |
 
 **Results so far (2026-11-20):**
 - Burmese answers (SEA-LION, 20 questions): 19 answered, 1 timed out (60 s). All 19 were Myanmar
@@ -225,6 +225,33 @@ accessibility checks, and stage timings on every question.
 - Performance and memory: [PERFORMANCE.md](PERFORMANCE.md). Peak memory cut from 1.34 GB to 1.06 GB.
 - Fixed in Phase 8: checkboxes shrank to 13-21 px wide next to long labels (found by the
   tap-size browser test).
+
+---
+
+## Phase 9: Deployment (laptop + Cloudflare tunnel)
+
+Setup and daily use: [DEPLOYMENT.md](DEPLOYMENT.md). Start with
+`cd backend; .venv\Scripts\activate; python -m scripts.serve` and use the printed
+**Students open** address.
+
+| # | Do this | Expect |
+|---|---|---|
+| 9.1 | Run `python -m scripts.serve`. | Website build (if needed), "Database backed up to ...", models load, then "MyETSI is running" with a `https://....trycloudflare.com` address. |
+| 9.2 | Open the address on an **Android phone** (mobile data, not the laptop's Wi-Fi). | Home page in Burmese, padlock (HTTPS). |
+| 9.3 | On the phone, `/learn`: record a Burmese question (allow the microphone). | Transcript, answer, and the answer is **spoken** on the phone. |
+| 9.4 | Same with **TalkBack** on. | Status announcements and the English tip (8.6b) work as on the laptop. |
+| 9.5 | Create an account on the phone, ask a question, open My history. | The conversation is saved. Sign out works. |
+| 9.6 | Ctrl+C in the server window. | Server and tunnel stop; the address stops working. Start again: a new address; the account still works there. |
+| 9.7 | `python -m scripts.backup_db --list`. | One backup per start, newest 14 kept. |
+| 9.8 | From another laptop on the same Wi-Fi, open `http://<this laptop's IP>:8000`. | Does not connect (the server listens on 127.0.0.1 only). |
+| 9.9 | During a session, watch the server window. | One `turn timings` line per question, numbers only (no question text). |
+
+**Results so far (2026-11-20, automated browser check through a real tunnel, desktop Chromium):**
+site served with CSP and no console errors; WebSocket connected; a typed question was answered
+with 38.5 s of speech (first sound 12.4 s); an account was created, read and deleted through the
+tunnel (same-address origin rule, Secure httpOnly cookie); `/openapi.json` is hidden. Found and
+fixed: the Content-Security-Policy blocked the silent `data:` WAV that unlocks audio on phones.
+Not yet checked: a real phone on mobile data (9.2-9.5).
 
 ---
 
@@ -270,20 +297,27 @@ Status as of 2026-11-19. ✅ = verified automatically or live. 👤 = needs your
 - ✅ Authorization: every query is scoped to the signed-in student; another student's id gives 404 (automated tests).
 - ✅ Input validation, rate limiting (logins, sign-ups, password checks), cross-site request protection (Origin check + SameSite).
 - ✅ No raw voice recordings are stored (no column for them); "Save my history" can be turned off; history and account can be deleted.
-- ⏳ Row Level Security: SQLite has none. Supabase RLS policies are added in Phase 9.
+- ⏸ Row Level Security: SQLite has none; authorization is enforced in the API. Not needed with the Phase 9 laptop decision (no Supabase); add RLS if MyETSI moves to Supabase.
 - 👤 Steps 7.1 to 7.19, especially 7.18 with NVDA and TalkBack. Native-speaker review of the new Burmese strings.
 
 **Phase 8: Testing, accessibility, optimization** (2026-11-20)
 - ✅ 8.1 Functional: recording, recognition, AI answers, retrieval, synthesis, conversations and
-  accounts have automated tests (backend 360, frontend 180, browser 77).
+  accounts have automated tests (backend 407, frontend 180, browser 77).
 - ✅ 8.2 Keyboard-only journeys, 200%/400% zoom, phone and desktop sizes, contrast, tap sizes:
   automated in a real browser. 👤 NVDA and TalkBack (8.5).
 - 🔶 8.3 Burmese: Unicode output, numbers, maths, terms, long questions checked on 20 live
   answers; noise/speed trend measured. 👤 Real accents and noisy recordings (8.1); native
   rating (8.2); pronunciation (evaluate_tts).
 - ✅ 8.4 Upload size, ASR, LLM, TTS, total time, memory and CPU measured; memory reduced 21%.
-  ⏳ Measurements on the deployed server (Phase 9).
+  ✅ Measured on the laptop server through the tunnel (Phase 9, DEPLOYMENT.md).
 - 👤 8.5 User testing with visually impaired students: kit ready (USER_TESTING.md).
+
+**Phase 9: Deployment** (plan 9.1-9.4, adapted: laptop + Cloudflare tunnel, SQLite)
+- ✅ One address serves the website, API and WebSocket over HTTPS (tested through a real tunnel).
+- ✅ HTTPS, no keys in the frontend, protected WebSocket, request limits with real client IPs,
+  security headers, API docs hidden, database backups. Resource use measured (DEPLOYMENT.md).
+- 👤 Microphone and spoken answers on a real phone over the tunnel (9.2-9.5).
+- ⏸ Cloudflare Pages, Supabase, pgvector, RLS: not used with the laptop decision.
 
 ## Known limitations
 
@@ -297,7 +331,7 @@ Status as of 2026-11-19. ✅ = verified automatically or live. 👤 = needs your
 - **Saved titles:** a conversation's title is its first question, so a misheard voice question gives a misheard title.
 - **English words in spoken answers:** MyanmarTTS only speaks Myanmar script. Short acronyms are spelled (DNA), but longer English words are skipped, so a listener can miss key terms (4 of 19 test answers; English-subject answers especially). The text on screen and the screen reader still have them. Decided (option c): for the English subject the learning page tells students this and offers a button that turns spoken answers off so their screen reader reads the whole answer. Check with NVDA/TalkBack that the screen reader reads the English words correctly (8.5). Other subjects still lose longer English words in speech.
 - **Noisy rooms:** recognition errors roughly double with background noise, and the hands-free stop (2 s of silence) may not trigger when the room is never quiet. The Stop button and the 60-second limit still work.
-- **Memory:** about 1.1 GB with all local models; Render Free (512 MB) is too small (PERFORMANCE.md).
+- **Hosting:** MyETSI runs on the laptop (no free cloud host fits ~1 GB; DEPLOYMENT.md). It is only available while the laptop is on and `scripts.serve` runs, and the address changes on every start. Traffic passes through Cloudflare.
 - **Textbooks:** Zawgyi PDFs must be converted first. Scanned PDFs need Tesseract with Burmese data. Some PDFs extract Burmese text in the wrong order (font issues): check `textbooks add` output and a few answers.
 - **Streaming:** whole recordings are transcribed after you stop. The model has no streaming
   mode (plan 5.4: partial transcription is not possible with this model).

@@ -60,6 +60,8 @@ tmp/
 
 # Local database and textbook files (textbooks may be copyrighted: never commit them).
 /backend/data/
+# Database backups (password hashes, learning history): never commit them.
+/backend/backups/
 /backend/content/*
 !/backend/content/README.md
 !/backend/content/sample/

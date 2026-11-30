@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { SUBJECT_IDS, type Grade, type SubjectId } from '../../services/api'
+import { VISIBLE_SUBJECT_IDS, type Grade, type SubjectId } from '../../services/api'
 
 interface Props {
   grade: Grade
@@ -30,7 +30,8 @@ export function SubjectPicker({ grade, subject, onSubjectChange }: Props) {
           onChange={(event) => onSubjectChange(event.target.value as SubjectId)}
           className="touch-target mt-2 w-full rounded-lg border-2 border-gray-700 bg-white px-4 py-3 text-lg"
         >
-          {SUBJECT_IDS.map((id) => (
+          {/* DEMO: hidden. Was SUBJECT_IDS (all six subjects). */}
+          {VISIBLE_SUBJECT_IDS.map((id) => (
             <option key={id} value={id}>
               {t(`tutor.subjects.${id}`)}
             </option>

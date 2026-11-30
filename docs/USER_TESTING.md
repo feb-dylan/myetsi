@@ -25,7 +25,8 @@ stored in the app: the facilitator takes notes on paper or in this template.
 - **No audio or video recording** unless they agree to it separately. By default only notes.
 - Use made-up test accounts (`p1_test` ...), never real names. Delete the accounts and their
   history after the study (Settings, Delete account).
-- Questions are sent to the SEA-LION AI service: tell them not to say personal information.
+- Questions are sent to the SEA-LION AI service, and all traffic passes through Cloudflare
+  (the tunnel that gives the site its HTTPS address): tell them not to say personal information.
 
 ### Consent script (read aloud)
 
@@ -40,7 +41,8 @@ stored in the app: the facilitator takes notes on paper or in this template.
 > ပြောပေးပါ။ ကျွန်တော်တို့က မှတ်စု ရေးပါမယ်။ သင့်နာမည်ကို မှတ်စုထဲ မရေးပါဘူး။ သင် သဘောမတူဘဲ
 > အသံ (သို့) ဗီဒီယို မဖမ်းပါဘူး။
 >
-> မေးခွန်းတွေကို AI ဝန်ဆောင်မှုဆီ ပို့ပါတယ်။ ဒါကြောင့် ကိုယ်ရေးကိုယ်တာ အချက်အလက် မပြောပါနဲ့။
+> မေးခွန်းတွေကို AI ဝန်ဆောင်မှုဆီ ပို့ပါတယ်။ မေးခွန်း၊ အသံနဲ့ အဖြေတွေဟာ Cloudflare ကွန်ရက်ကိုလည်း
+> ဖြတ်သွားပါတယ်။ ဒါကြောင့် ကိုယ်ရေးကိုယ်တာ အချက်အလက် မပြောပါနဲ့။
 > ဘယ်အချိန်မဆို အကြောင်းပြချက် မပေးဘဲ ရပ်နိုင်ပါတယ်။ ပါဝင်ဖို့ သဘောတူပါသလား။
 
 **English**
@@ -53,7 +55,8 @@ stored in the app: the facilitator takes notes on paper or in this template.
 > thinking while you do them. We will take notes, without your name. We will not record audio
 > or video unless you agree.
 >
-> Your questions are sent to an AI service, so please do not say personal information. You may
+> Your questions are sent to an AI service, and questions, voice and answers also pass
+> through Cloudflare's network, so please do not say personal information. You may
 > stop at any time without giving a reason. Do you agree to take part?
 
 ## 3. Before the session (checklist)
@@ -61,7 +64,8 @@ stored in the app: the facilitator takes notes on paper or in this template.
 - [ ] Consent (student, and guardian if under 18).
 - [ ] The student's **own** device and screen reader if possible (their speed and voice settings).
       Note: device, browser, screen reader and version.
-- [ ] App running (backend + frontend, or the deployed site); a test question works.
+- [ ] App running: `python -m scripts.serve` (docs/DEPLOYMENT.md); the new address sent to the
+      student's device; a test question works on that device.
 - [ ] Textbooks added for at least one subject (Biology sample notes or a real textbook).
 - [ ] Quiet room. Optionally one task repeated with normal background noise (classroom).
 - [ ] Observation sheets printed or open (section 6). A second person to take notes helps.

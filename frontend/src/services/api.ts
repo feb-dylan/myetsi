@@ -203,6 +203,10 @@ export const SUBJECT_IDS = [
 
 export type SubjectId = (typeof SUBJECT_IDS)[number]
 
+// DEMO: hidden. Only Biology has a textbook loaded, so the showcase lists Biology only.
+// To bring all six subjects back: `export const VISIBLE_SUBJECT_IDS = SUBJECT_IDS`
+export const VISIBLE_SUBJECT_IDS: readonly SubjectId[] = ['biology']
+
 /** Grades the tutor supports (backend app/core/curriculum.py). Grade 12 only for now. */
 export const SUPPORTED_GRADES = [12] as const
 

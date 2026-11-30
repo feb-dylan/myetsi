@@ -13,12 +13,18 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    # "production" hides the API docs (/docs, /openapi.json). `python -m scripts.serve` sets it.
     app_env: str = "development"
     # NoDecode: read as a plain comma-separated string instead of JSON.
     cors_origins: Annotated[list[str], NoDecode] = [
         "http://localhost:5173",
         "https://localhost:5173",
     ]
+    # Also accept browser requests whose Origin is this server's own address (app/core/origins.py).
+    allow_same_origin: bool = True
+    # Phase 9: serve the built website (frontend/dist) from this server, so the site and the
+    # API share one address. Empty = API only (development uses the Vite dev server).
+    frontend_dist_dir: Path | None = None
     max_upload_bytes: int = 10 * 1024 * 1024
     max_audio_seconds: int = 60
 
@@ -98,13 +104,26 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
-    @field_validator("asr_num_threads", "tts_num_threads", "llm_api_key", mode="before")
+    @field_validator(
+        "asr_num_threads", "tts_num_threads", "llm_api_key", "frontend_dist_dir", mode="before"
+    )
     @classmethod
     def empty_is_none(cls, value: object) -> object:
         # A blank value (e.g. `ASR_NUM_THREADS=` in .env.example) means "not set".
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() == "production"
+
+    @property
+    def frontend_dist_path(self) -> Path | None:
+        path = self.frontend_dist_dir
+        if path is None:
+            return None
+        return path if path.is_absolute() else BACKEND_DIR / path
 
     @property
     def asr_model_path(self) -> Path:

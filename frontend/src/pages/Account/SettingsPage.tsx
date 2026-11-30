@@ -19,11 +19,14 @@ import {
   type Language,
   type Student,
 } from '../../services/account'
-import { SUBJECT_IDS, SUPPORTED_GRADES, type SubjectId } from '../../services/api'
+import { SUPPORTED_GRADES, VISIBLE_SUBJECT_IDS, type SubjectId } from '../../services/api'
 import { clearConversation } from '../../services/conversationStore'
 import { describeError, errorCode } from './accountErrors'
 
 const LANGUAGES: Language[] = ['my', 'en']
+
+// DEMO: hidden. Set to true to bring back the "Delete account" section.
+const SHOW_DELETE_ACCOUNT = false
 
 /** Settings for signed-in students: profile, accessibility, privacy, password, account. */
 export function SettingsPage() {
@@ -258,7 +261,8 @@ function SettingsForms({ student }: { student: Student }) {
               className={inputClass}
             >
               <option value="">{t('settings.noDefaultSubject')}</option>
-              {SUBJECT_IDS.map((id) => (
+              {/* DEMO: hidden. Was SUBJECT_IDS (all six subjects). */}
+              {VISIBLE_SUBJECT_IDS.map((id) => (
                 <option key={id} value={id}>
                   {t(`tutor.subjects.${id}`)}
                 </option>
@@ -387,28 +391,31 @@ function SettingsForms({ student }: { student: Student }) {
         </form>
       </section>
 
-      <section aria-labelledby="settings-delete-account" className="mt-10 space-y-4">
-        <h2 id="settings-delete-account" className="text-2xl font-bold">
-          {t('settings.deleteTitle')}
-        </h2>
-        <p className="text-lg">{t('settings.deleteIntro')}</p>
-        <TextField
-          ref={deletePasswordRef}
-          id="settings-delete-password"
-          label={t('account.password')}
-          type="password"
-          autoComplete="current-password"
-          value={deletePassword}
-          onChange={(event) => setDeletePassword(event.target.value)}
-          error={deleteError}
-        />
-        <ConfirmButton
-          label={t('settings.deleteAccount')}
-          question={t('settings.deleteConfirm')}
-          onConfirm={removeAccount}
-          {...confirmTexts}
-        />
-      </section>
+      {/* DEMO: hidden (SHOW_DELETE_ACCOUNT). */}
+      {SHOW_DELETE_ACCOUNT && (
+        <section aria-labelledby="settings-delete-account" className="mt-10 space-y-4">
+          <h2 id="settings-delete-account" className="text-2xl font-bold">
+            {t('settings.deleteTitle')}
+          </h2>
+          <p className="text-lg">{t('settings.deleteIntro')}</p>
+          <TextField
+            ref={deletePasswordRef}
+            id="settings-delete-password"
+            label={t('account.password')}
+            type="password"
+            autoComplete="current-password"
+            value={deletePassword}
+            onChange={(event) => setDeletePassword(event.target.value)}
+            error={deleteError}
+          />
+          <ConfirmButton
+            label={t('settings.deleteAccount')}
+            question={t('settings.deleteConfirm')}
+            onConfirm={removeAccount}
+            {...confirmTexts}
+          />
+        </section>
+      )}
     </>
   )
 }

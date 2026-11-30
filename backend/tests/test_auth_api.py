@@ -311,6 +311,14 @@ def test_the_app_origin_is_allowed(env):
     assert response.status_code == 201
 
 
+def test_the_same_address_is_allowed(env):
+    # The tunnel keeps the browser's Host header; TestClient's host is "testserver".
+    response = env.client().post(
+        "/api/auth/register", json=STUDENT, headers={"Origin": "https://testserver"}
+    )
+    assert response.status_code == 201
+
+
 def test_accounts_unavailable_without_database(env):
     client = env.client()
     app.state.auth = None

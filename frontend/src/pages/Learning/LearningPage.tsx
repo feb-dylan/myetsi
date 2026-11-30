@@ -19,7 +19,7 @@ import { VoiceControls } from '../../components/VoiceControls/VoiceControls'
 import { useAnswerAudio } from '../../hooks/useAnswerAudio'
 import { useLearningSession } from '../../hooks/useLearningSession'
 import { updateProfile } from '../../services/account'
-import { SUBJECT_IDS, type Grade, type SubjectId } from '../../services/api'
+import { VISIBLE_SUBJECT_IDS, type Grade, type SubjectId } from '../../services/api'
 import type { Stage } from '../../services/learningSession'
 import {
   readStorage,
@@ -71,9 +71,12 @@ interface StatusMessage {
 
 function loadSubject(): SubjectId {
   const saved = readStorage(SUBJECT_STORAGE_KEY)
-  return saved && (SUBJECT_IDS as readonly string[]).includes(saved)
+  // DEMO: hidden. Was SUBJECT_IDS with default 'myanmar'. A saved subject that is hidden
+  // (e.g. 'myanmar' from an earlier visit) falls back to Biology, so the picker and the
+  // subject sent to the tutor always match.
+  return saved && (VISIBLE_SUBJECT_IDS as readonly string[]).includes(saved)
     ? (saved as SubjectId)
-    : 'myanmar'
+    : 'biology'
 }
 
 function errorMessage(code: string, retryAfterSeconds?: number): StatusMessage {

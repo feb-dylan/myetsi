@@ -54,6 +54,12 @@ the best settings this laptop allows. The laptop has no strong CPU or GPU, so th
 setup must not depend on computer power: CPU only, a few threads, light settings, and no
 heavy benchmark runs.
 
+**Result (Phase 9):** no free host fits (Hugging Face Docker/Gradio Spaces now need PRO), so
+MyETSI runs on the laptop with `python -m scripts.serve` (2 threads, one process) behind a free
+Cloudflare quick tunnel: see [DEPLOYMENT.md](DEPLOYMENT.md). Measured there through the tunnel:
+peak 877 MB while answering, about 400 MB idle, 0.5% of one core when idle, first sound 12.4 s,
+38.5 s of speech generated in 23-29 s.
+
 ## Frontend
 
 - Production bundle: 417 KB JavaScript (125 KB gzipped) + 18 KB CSS + Noto Sans Myanmar

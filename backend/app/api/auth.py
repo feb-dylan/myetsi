@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.errors import api_error, error_responses
 from app.core.config import Settings
+from app.core.origins import origin_allowed
 from app.core.rate_limit import SlidingWindowLimiter, client_key
 from app.schemas.auth import Account, AuthResponse, LoginRequest, RegisterRequest
 from app.services.accounts import AccountError, AccountInfo, AuthService, NewSession
@@ -25,6 +26,7 @@ class AuthPolicy:
     cookie_name: str
     cookie_secure: bool
     trusted_origins: list[str]
+    allow_same_origin: bool
     login_per_client: SlidingWindowLimiter
     """All login attempts from one IP (a school lab shares one IP, so this is generous)."""
     failed_logins_per_username: SlidingWindowLimiter
@@ -37,6 +39,7 @@ class AuthPolicy:
             cookie_name=settings.auth_cookie_name,
             cookie_secure=settings.auth_cookie_secure,
             trusted_origins=settings.cors_origins,
+            allow_same_origin=settings.allow_same_origin,
             login_per_client=SlidingWindowLimiter(settings.auth_login_attempts_per_client, 300),
             failed_logins_per_username=SlidingWindowLimiter(
                 settings.auth_failed_logins_per_username, 900
@@ -62,9 +65,14 @@ def require_trusted_origin(
     request: Request, policy: Annotated[AuthPolicy, Depends(get_policy)]
 ) -> None:
     """Refuse state-changing requests sent by other websites. Browsers always send Origin on
-    cross-site POST/PUT/DELETE; requests without it (curl, tests) are not from a browser."""
-    origin = request.headers.get("origin")
-    if origin is not None and origin not in policy.trusted_origins:
+    cross-site POST/PUT/DELETE; requests without it (curl, tests) are not from a browser.
+    The rule is in app/core/origins.py."""
+    if not origin_allowed(
+        request.headers.get("origin"),
+        request.headers.get("host"),
+        allowed=policy.trusted_origins,
+        allow_same_origin=policy.allow_same_origin,
+    ):
         raise api_error(403, "forbidden_origin", "Requests from this website are not allowed.")
 
 
