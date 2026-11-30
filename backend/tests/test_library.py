@@ -255,10 +255,13 @@ def test_quiz_hides_answers_and_checks_index_and_spoken_text(ready_book):
     question = quiz["questions"][0]
     assert "answer" not in question and "correct_index" not in question
 
+    # Options are shuffled when saved, so look up where the right answer ended up.
+    right_index = question["options"].index("The cell")
+    wrong_letter = "ABCD"[(right_index + 1) % 4]
     url = f"/api/library/quiz/{question['id']}/answer"
-    right = client.post(url, json={"index": 0}).json()
+    right = client.post(url, json={"index": right_index}).json()
     assert right["correct"] is True and right["explanation"]
-    wrong = client.post(url, json={"text": "option B"}).json()
+    wrong = client.post(url, json={"text": f"option {wrong_letter}"}).json()
     assert wrong["understood"] is True and wrong["correct"] is False
     assert wrong["correct_option"] == "The cell"
     unclear = client.post(url, json={"text": "umm"}).json()

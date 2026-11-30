@@ -48,7 +48,7 @@ def test_burmese_book_prompt_is_unchanged_by_the_new_options():
     )
     assert default == explicit
     assert "Answer in Burmese" in default
-    assert "free question mode" not in default
+    assert "general-knowledge mode" not in default
 
 
 def test_english_prompt_answers_in_english():
@@ -62,8 +62,19 @@ def test_english_prompt_answers_in_english():
 def test_free_mode_prompt_never_includes_passages():
     for language in ("my", "en"):
         prompt = build_system_prompt(12, "biology", passages=[P1], language=language, mode="free")
-        assert "free question mode" in prompt
+        assert "general-knowledge mode" in prompt
         assert "Textbook passages for this question" not in prompt
+
+
+def test_free_mode_is_a_general_assistant_not_tied_to_the_subject():
+    for language in ("my", "en"):
+        prompt = build_system_prompt(12, "biology", language=language, mode="free")
+        assert "can ask about anything" in prompt
+        assert "Biology" not in prompt
+        assert "change the subject" not in prompt
+        assert "harmful" in prompt  # still refuses unsafe requests
+        book = build_system_prompt(12, "biology", language=language, mode="book")
+        assert "studying Biology" in book
 
 
 # --- tutor --------------------------------------------------------------------------------

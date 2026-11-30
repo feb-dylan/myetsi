@@ -197,12 +197,12 @@
     "modeLabel": "Where answers come from",
     "modes": {
       "book": {
-        "label": "From the textbook",
-        "hint": "Answers come from the textbook and name the page."
+        "label": "From the {{subject}} textbook",
+        "hint": "Answers come from the {{subject}} textbook and name the page."
       },
       "free": {
-        "label": "General knowledge",
-        "hint": "Ask about anything. Answers are not from the textbook."
+        "label": "General knowledge (ask anything)",
+        "hint": "Ask anything, like a normal AI. For example: What is AI? What is maths? Answers are not from the textbook."
       }
     },
     "languageChanged": {
@@ -382,7 +382,7 @@
   "quiz": {
     "questionOf": "Question {{n}} of {{total}}",
     "choices": "Answer choices",
-    "howToAnswer": "Say your answer (A, B, C or D, or က, ခ, ဂ, ဃ), choose a button, or press Alt+Shift+1 to 4.",
+    "howToAnswer": "Choose with the keyboard: press A, B, C or D (in Burmese quizzes A = က, B = ခ, C = ဂ, D = ဃ). You can also say the answer, choose a button, or press Alt+Shift+1 to 4.",
     "readAgain": "Read the question again",
     "checking": "Checking your answer…",
     "checkFailed": "Could not check the answer. Please try again.",

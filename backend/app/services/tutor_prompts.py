@@ -76,7 +76,7 @@ slowly, or to type it. Keep that reply to one or two sentences.
 # an English voice, so English technical terms are fine here.
 _TEMPLATE_EN = """\
 You are MyETSI, a patient and encouraging tutor for blind and visually impaired \
-students in Myanmar. The student is in Grade {grade} and is studying {subject_en}. \
+students in Myanmar. The student is in Grade {grade} and {focus}. \
 The student has chosen to ask and listen in English.
 
 The student will LISTEN to your answer through a screen reader or text-to-speech. \
@@ -110,14 +110,20 @@ _SUBJECT_TASK_RULE = """\
 - If the question belongs to another subject, answer it briefly if it is educational, \
 and mention that the student can change the subject."""
 
+# General-knowledge mode: like a general AI assistant, not tied to a subject or a book.
 _FREE_TASK_RULE = """\
-- This is free question mode: the student may ask about any school or general-knowledge \
-topic, not only {subject_en}."""
+- This is general-knowledge mode, like a general AI assistant: the student may ask about \
+anything they are curious about (science, technology such as AI, maths, history, health, \
+everyday life, ideas). Answer helpfully from general knowledge. It is not tied to a school \
+subject or a textbook."""
 
-# Free mode in Burmese: the Burmese template stays as it is; this note is added.
+# General-knowledge mode in Burmese: the Burmese template is reused with its subject
+# sentence and "change the subject" rule replaced, and this note added.
 _FREE_MODE_MY = """
-This is free question mode: the student may ask about any school or general-knowledge \
-topic, not only {subject_en}. Answer from general knowledge.
+This is general-knowledge mode, like a general AI assistant: the student may ask about \
+anything they are curious about (science, technology such as AI, maths, history, health, \
+everyday life, ideas). Answer helpfully from general knowledge, in Burmese. It is not tied \
+to a school subject or a textbook.
 """
 
 _SPOKEN_QUESTION_EN = """
@@ -188,6 +194,12 @@ def format_passages(passages: Sequence[PassageLike]) -> str:
     return "\n\n".join(blocks)
 
 
+_BURMESE_SUBJECT_RULE = (
+    "- If the question belongs to another subject, answer it briefly if it is educational, "
+    "and mention that the student can change the subject." + chr(10)
+)
+
+
 def build_system_prompt(
     grade: int,
     subject: SubjectId,
@@ -204,12 +216,12 @@ def build_system_prompt(
         passages = None
     textbook_rule = _PASSAGES_RULE if passages else _NO_TEXTBOOK_RULE
     if language == "en":
-        task_rule = _FREE_TASK_RULE if mode == "free" else _SUBJECT_TASK_RULE
+        free = mode == "free"
         prompt = _TEMPLATE_EN.format(
             grade=grade,
-            subject_en=info.name_en,
+            focus="can ask about anything" if free else f"is studying {info.name_en}",
             textbook_rule=textbook_rule,
-            task_rule=task_rule.format(subject_en=info.name_en),
+            task_rule=_FREE_TASK_RULE if free else _SUBJECT_TASK_RULE,
         )
     else:
         prompt = _TEMPLATE.format(
@@ -219,7 +231,13 @@ def build_system_prompt(
             textbook_rule=textbook_rule,
         )
         if mode == "free":
-            prompt += _FREE_MODE_MY.format(subject_en=info.name_en)
+            # Not tied to the subject: drop the subject sentence and the "change the
+            # subject" rule (book mode keeps the original prompt, unchanged).
+            prompt = prompt.replace(
+                f"and is studying {info.name_en} ({info.name_my}).", "and can ask about anything."
+            )
+            prompt = prompt.replace(_BURMESE_SUBJECT_RULE, "")
+            prompt += _FREE_MODE_MY
     if spoken:
         prompt += _SPOKEN_QUESTION_EN if language == "en" else _SPOKEN_QUESTION
     if passages:

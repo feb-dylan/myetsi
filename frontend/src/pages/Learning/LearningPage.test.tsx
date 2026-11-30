@@ -445,14 +445,14 @@ describe('Learning page: textbook answers', () => {
 describe('Learning page: language and mode switches', () => {
   const english = () => screen.getByRole('radio', { name: 'English' })
   const burmese = () => screen.getByRole('radio', { name: 'မြန်မာ' })
-  const freeMode = () => screen.getByRole('radio', { name: 'အထွေထွေ ဗဟုသုတ' })
+  const freeMode = () => screen.getByRole('radio', { name: 'အထွေထွေ ဗဟုသုတ (ဘာမဆို မေးနိုင်)' })
 
   it('starts in Burmese and book mode, both as labelled radio groups', () => {
     connect()
     expect(screen.getByRole('group', { name: 'မေးခွန်းနှင့် အဖြေ ဘာသာစကား' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'အဖြေ ရယူရာနေရာ' })).toBeInTheDocument()
     expect(burmese()).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'ဖတ်စာအုပ်မှ' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'ဇီဝဗေဒ ဖတ်စာအုပ်မှ' })).toBeChecked()
   })
 
   it('switching to English tells the server, announces it and is remembered', async () => {

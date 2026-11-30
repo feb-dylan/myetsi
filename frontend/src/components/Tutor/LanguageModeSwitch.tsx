@@ -5,9 +5,12 @@ import {
   STUDY_MODES,
   type AnswerLanguage,
   type StudyMode,
+  type SubjectId,
 } from '../../services/api'
 
 interface Props {
+  /** The chosen subject: book mode answers from its textbook. */
+  subject: SubjectId
   language: AnswerLanguage
   mode: StudyMode
   onLanguageChange: (language: AnswerLanguage) => void
@@ -24,8 +27,15 @@ const radioClass = 'h-6 w-6 shrink-0'
  * Native radio groups: every screen reader announces them as "English, radio button, 2 of 2,
  * checked", and arrow keys move between the options.
  */
-export function LanguageModeSwitch({ language, mode, onLanguageChange, onModeChange }: Props) {
+export function LanguageModeSwitch({
+  subject,
+  language,
+  mode,
+  onLanguageChange,
+  onModeChange,
+}: Props) {
   const { t } = useTranslation()
+  const subjectName = t(`tutor.subjects.${subject}`)
   return (
     <div>
       <fieldset className={groupClass}>
@@ -69,10 +79,10 @@ export function LanguageModeSwitch({ language, mode, onLanguageChange, onModeCha
               />
               <div>
                 <label htmlFor={`study-mode-${id}`} className={`${optionClass} font-bold`}>
-                  {t(`tutor.modes.${id}.label`)}
+                  {t(`tutor.modes.${id}.label`, { subject: subjectName })}
                 </label>
                 <p id={`study-mode-${id}-hint`} className="text-base">
-                  {t(`tutor.modes.${id}.hint`)}
+                  {t(`tutor.modes.${id}.hint`, { subject: subjectName })}
                 </p>
               </div>
             </div>

@@ -24,10 +24,25 @@ interface Props {
 }
 
 const OPTION_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4']
+/** Demo: one letter key per answer (A = A or က, B = B or ခ, C = C or ဂ, D = D or ဃ).
+ * Matched by physical key, so it also works with a Burmese keyboard layout. */
+const LETTER_KEYS = ['KeyA', 'KeyB', 'KeyC', 'KeyD']
+
+/** Plain letter keys must not fire while the student types in a text field. */
+function isTyping(): boolean {
+  const el = document.activeElement
+  return (
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement ||
+    (el instanceof HTMLElement && el.isContentEditable)
+  )
+}
 
 /**
  * One question at a time: it is read aloud with its four options; the student answers by
- * voice (letter, number or the answer's words), with the buttons, or with Alt+Shift+1-4.
+ * voice (letter, number or the answer's words), with the buttons, with the letter keys A-D,
+ * or with Alt+Shift+1-4.
  * The feedback says whether it was right, which answer is right, why, and the page.
  */
 export function QuizRunner({ questions, language, speak, stopVoice, onRestart, onExit }: Props) {
@@ -150,8 +165,8 @@ export function QuizRunner({ questions, language, speak, stopVoice, onRestart, o
     latest.current.speak(latest.current.finalText)
   }, [done])
 
-  useKeyboardShortcuts(
-    OPTION_KEYS.map((code, i) => ({
+  useKeyboardShortcuts([
+    ...OPTION_KEYS.map((code, i) => ({
       code,
       modifiers: 'alt+shift' as const,
       handler: () => {
@@ -159,7 +174,15 @@ export function QuizRunner({ questions, language, speak, stopVoice, onRestart, o
         void choose({ index: i })
       },
     })),
-  )
+    ...LETTER_KEYS.map((code, i) => ({
+      code,
+      modifiers: 'none' as const,
+      handler: () => {
+        if (done || result || isTyping()) return false
+        void choose({ index: i })
+      },
+    })),
+  ])
 
   if (done) {
     return (
@@ -205,7 +228,7 @@ export function QuizRunner({ questions, language, speak, stopVoice, onRestart, o
                 type="button"
                 onClick={() => void choose({ index: i })}
                 aria-disabled={Boolean(result) || busy}
-                aria-keyshortcuts={`Alt+Shift+${i + 1}`}
+                aria-keyshortcuts={`${'ABCD'[i]} Alt+Shift+${i + 1}`}
                 className={`touch-target w-full rounded-lg border-2 px-4 py-3 text-start text-lg ${
                   isRight
                     ? 'border-green-800 bg-green-50 font-bold'

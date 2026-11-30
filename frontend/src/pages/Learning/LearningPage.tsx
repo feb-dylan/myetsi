@@ -373,6 +373,7 @@ export function LearningPage() {
         </h2>
         <SubjectPicker grade={GRADE} subject={subject} onSubjectChange={changeSubject} />
         <LanguageModeSwitch
+          subject={subject}
           language={language}
           mode={mode}
           onLanguageChange={changeLanguage}

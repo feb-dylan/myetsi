@@ -189,6 +189,67 @@ describe('Study page', () => {
   })
 })
 
+describe('Study page: letter keys', () => {
+  function server(language: 'my' | 'en', chosen: number) {
+    return studyServer({
+      'GET /api/library/books/b-en/quiz': {
+        status: 200,
+        body: { book_id: 'b-en', title: EN_BOOK.title, language, questions: [QUESTION] },
+      },
+      'POST /api/library/quiz/q1/answer': {
+        status: 200,
+        body: {
+          understood: true,
+          chosen_index: chosen,
+          correct: chosen === 1,
+          correct_index: 1,
+          correct_option: 'Thymine',
+          explanation: 'Adenine pairs with thymine.',
+          page: 23,
+          last_page: 23,
+        },
+      },
+    })
+  }
+
+  it('pressing B chooses the second answer', async () => {
+    const user = userEvent.setup()
+    const api = server('en', 1)
+    renderAt('/study')
+    await user.click(await screen.findByRole('button', { name: 'စာမေးပွဲ ဖြေရန်' }))
+    await screen.findByRole('heading', { name: 'မေးခွန်း 1 / 1' })
+    await user.keyboard('b')
+    await waitFor(() =>
+      expect(api.callsTo('POST /api/library/quiz/q1/answer')[0]?.body).toEqual({ index: 1 }),
+    )
+  })
+
+  it('in a Burmese quiz, D chooses ဃ (the fourth answer)', async () => {
+    const user = userEvent.setup()
+    const api = server('my', 3)
+    renderAt('/study')
+    await user.click(await screen.findByRole('button', { name: 'စာမေးပွဲ ဖြေရန်' }))
+    await screen.findByRole('heading', { name: 'မေးခွန်း 1 / 1' })
+    expect(screen.getByRole('button', { name: /ဃ. Uracil/ })).toBeInTheDocument()
+    await user.keyboard('d')
+    await waitFor(() =>
+      expect(api.callsTo('POST /api/library/quiz/q1/answer')[0]?.body).toEqual({ index: 3 }),
+    )
+  })
+
+  it('after answering, letter keys do nothing until the next question', async () => {
+    const user = userEvent.setup()
+    const api = server('en', 1)
+    renderAt('/study')
+    await user.click(await screen.findByRole('button', { name: 'စာမေးပွဲ ဖြေရန်' }))
+    await screen.findByRole('heading', { name: 'မေးခွန်း 1 / 1' })
+    await user.keyboard('b')
+    await screen.findByTestId('quiz-feedback')
+    await user.keyboard('a')
+    expect(api.callsTo('POST /api/library/quiz/q1/answer')).toHaveLength(1)
+  })
+})
+
 describe('Library page (helpers)', () => {
   const HELPER = { ...STUDENT, user: { ...STUDENT.user, role: 'admin' } }
 
