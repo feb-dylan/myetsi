@@ -165,6 +165,9 @@ def tunnel_command(cloudflared: Path, port: int, logfile: Path) -> list[str]:
         "--no-autoupdate",
         "--url",
         f"http://127.0.0.1:{port}",
+        # Some networks block UDP/QUIC (port 7844); HTTP/2 connects everywhere TCP works.
+        "--protocol",
+        "http2",
         "--logfile",
         str(logfile),
     ]
