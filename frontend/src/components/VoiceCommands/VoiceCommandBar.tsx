@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 
 import { announce } from '../../accessibility/announcements'
-import { AuthContext, displayName } from '../../auth/authContext'
+import { AuthContext } from '../../auth/authContext'
 import { playEarcon } from '../../accessibility/earcons'
 import { useKeyboardShortcuts } from '../../accessibility/keyboard'
 import { useAnswerAudio } from '../../hooks/useAnswerAudio'
@@ -39,14 +39,12 @@ import {
   type CommandAction,
   type VoiceCommandResult,
 } from '../../services/voiceCommands'
-import { WakeWordListener, wakeWordSupported } from '../../services/wakeWord'
 import { secondaryButton } from '../AudioPlayer/AudioPlayer'
 import { inputClass } from '../Form/styles'
 
 /** Silence after speech that ends a command recording; longer than a question's
  *  auto-stop because conversational answers are full sentences. */
 const COMMAND_SILENCE_MS = 2500
-const WAKE_STORAGE_KEY = 'myetsi.wakeWord'
 const CONFIRM_TIMEOUT_MS = 15_000
 /** Playback targets that belong to the quiz runner while on the Study page. */
 const QUIZ_TARGETS = new Set(['next', 'restart', 'exit', 'read_again'])
@@ -66,11 +64,13 @@ function isConfirmationText(transcript: string): boolean {
 }
 
 /**
- * Global voice control for the whole website: a wake word ("MyETSI") or push-to-talk
- * (button / Alt+Shift+V) starts the single app-wide recorder; the command is matched
- * locally with zero AI quota cost and can navigate pages, pick subjects, ask questions
- * on the Learning page, control playback, summarize/quiz on the Study page, export
- * Braille, or save settings. Buttons and keyboard shortcuts keep working as a backup.
+ * Global voice control for the whole website: one big tap-to-talk button (or
+ * Alt+Shift+V) opens the single app-wide recorder — the microphone is never open
+ * otherwise. The student says anything; the command is matched locally with zero
+ * AI quota cost and can navigate pages, pick subjects, ask questions on the
+ * Learning page, control playback, summarize/quiz on the Study page, export
+ * Braille, or save settings. Tapping while the assistant speaks cuts it off.
+ * Buttons and keyboard shortcuts keep working as a backup.
  * Destructive commands (new conversation, page-registered ones) ask for a spoken "yes".
  */
 export function VoiceCommandBar() {
@@ -82,12 +82,6 @@ export function VoiceCommandBar() {
   const [showHelp, setShowHelp] = useState(false)
   const [lastFeedback, setLastFeedback] = useState<string | null>(null)
   const [textCommand, setTextCommand] = useState('')
-  const [wakeSupported] = useState(() => wakeWordSupported())
-  // The wake word is opt-in: by default the microphone opens only when the student
-  // taps the Voice command button (or Alt+Shift+V), never continuously.
-  const [wakeEnabled, setWakeEnabled] = useState(
-    () => wakeWordSupported() && readStorage(WAKE_STORAGE_KEY) === 'true',
-  )
   const buttonRef = useRef<HTMLButtonElement>(null)
   const busyRef = useRef(false)
   const pendingRef = useRef<PendingConfirmation | null>(null)
@@ -96,10 +90,6 @@ export function VoiceCommandBar() {
   const conversationRef = useRef({ active: false, rounds: 0 })
   const audio = useAnswerAudio()
   const voice = useReadAloud(audio)
-  const audioStateRef = useRef<string>('idle')
-  useEffect(() => {
-    audioStateRef.current = audio.state
-  }, [audio.state])
 
   const setBusyBoth = useCallback((value: boolean) => {
     busyRef.current = value
@@ -125,41 +115,6 @@ export function VoiceCommandBar() {
     setLastFeedback(msg)
     announce(msg, assertive ? 'assertive' : 'polite')
   }, [])
-
-  /** Speak a message, wait for the spoken audio to finish, then start listening —
-   *  so the microphone never records the assistant's own greeting. */
-  const speakThenListen = useCallback(
-    async (msg: string) => {
-      if (readStorage(SPEAK_STORAGE_KEY) !== 'false') {
-        const lang: AnswerLanguage = i18n.language === 'en' ? 'en' : 'my'
-        await voice.read(splitForSpeech(msg), lang)
-        const startedAt = Date.now()
-        while (Date.now() - startedAt < 12_000) {
-          const state = audioStateRef.current
-          if (state === 'ended' || state === 'stopped' || state === 'idle') break
-          await new Promise((resolve) => window.setTimeout(resolve, 200))
-        }
-      }
-      const current = recorderRef.current
-      if (!current || busyRef.current) return
-      if (current.status === 'idle' || current.status === 'recorded') {
-        void current.start()
-      }
-    },
-    [i18n.language, voice],
-  )
-
-  /** Wake-word entry point: greet by name, offer the menus, then listen. */
-  const beginConversation = useCallback(async () => {
-    conversationRef.current = { active: true, rounds: 0 }
-    const name =
-      auth?.status === 'signedIn' && auth.student
-        ? displayName(auth.student)
-        : t('voiceCommands.guestName')
-    const msg = t('voiceCommands.greeting', { name })
-    feedback(msg)
-    await speakThenListen(msg)
-  }, [auth, feedback, speakThenListen, t])
 
   // --- Command execution -------------------------------------------------------------
 
@@ -224,7 +179,7 @@ export function VoiceCommandBar() {
           conversationRef.current.rounds += 1
           const msg = t('voiceCommands.clarifyPrompt')
           feedback(msg, true)
-          void speakThenListen(msg)
+          speakFeedback(msg)
           return
         } else {
           conversationRef.current.active = false
@@ -398,7 +353,7 @@ export function VoiceCommandBar() {
         dispatchAppCommand({ action, target })
       }
     },
-    [auth, clearPending, feedback, navigate, pathname, speakFeedback, speakThenListen, t],
+    [auth, clearPending, feedback, navigate, pathname, speakFeedback, t],
   )
 
   // --- Recording (the single app-wide recorder) ---------------------------------------
@@ -450,62 +405,26 @@ export function VoiceCommandBar() {
     } else if (current.status === 'idle' || current.status === 'recorded') {
       // Barge-in: tapping the mic while the assistant is speaking cuts the speech
       // off and starts listening immediately, instead of waiting for it to finish.
+      if (!conversationRef.current.active) {
+        conversationRef.current = { active: true, rounds: 0 }
+      }
       voice.cancel()
       audio.stop()
       void current.start()
     }
   }, [audio, voice])
 
-  // --- Wake word ------------------------------------------------------------------------
-
-  const handleWakeDenied = useCallback(() => {
-    setWakeEnabled(false)
-    writeStorage(WAKE_STORAGE_KEY, 'false')
-    feedback(t('voiceCommands.wakeDenied'), true)
-  }, [feedback, t])
-
-  const wakeLang = i18n.language === 'en' ? 'en-US' : 'my-MM'
-  useEffect(() => {
-    if (!wakeEnabled || !wakeSupported || busy || recorder.status === 'recording') return
-    const listener = new WakeWordListener(
-      wakeLang,
-      () => void beginConversation(),
-      handleWakeDenied,
-    )
-    listener.start()
-    return () => listener.stop()
-  }, [
-    beginConversation,
-    busy,
-    handleWakeDenied,
-    i18n.language,
-    recorder.status,
-    wakeEnabled,
-    wakeLang,
-    wakeSupported,
-  ])
-
   useEffect(() => clearPending, [clearPending])
 
-  // Pages can ask the assistant to speak a prompt and (optionally) listen after it —
-  // the Learning page's introduction, missing-choice questions and post-answer menu.
+  // Pages can ask the assistant to speak a prompt — the Learning page's introduction,
+  // missing-choice questions and post-answer menu. Speaking never opens the mic;
+  // the student taps the big button to answer.
   useEffect(() => {
-    return subscribeVoicePrompts(({ message, listenAfter }) => {
+    return subscribeVoicePrompts(({ message }) => {
       feedback(message)
-      if (listenAfter === false) {
-        speakFeedback(message)
-      } else {
-        void speakThenListen(message)
-      }
+      speakFeedback(message)
     })
-  }, [feedback, speakFeedback, speakThenListen])
-
-  function toggleWake() {
-    const next = !wakeEnabled
-    setWakeEnabled(next)
-    writeStorage(WAKE_STORAGE_KEY, next ? 'true' : 'false')
-    feedback(t(next ? 'voiceCommands.wakeOn' : 'voiceCommands.wakeOff'))
-  }
+  }, [feedback, speakFeedback])
 
   useKeyboardShortcuts(
     useMemo(
@@ -550,48 +469,43 @@ export function VoiceCommandBar() {
       aria-labelledby="voice-commands-heading"
       className="mx-auto w-full max-w-2xl px-6 py-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="voice-commands-heading" className="text-lg font-bold">
-            {t('voiceCommands.title')}
-          </h2>
-          <p className="text-base">{t('voiceCommands.hint')}</p>
-          {!wakeSupported && <p className="mt-1 text-base">{t('voiceCommands.wakeUnsupported')}</p>}
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <button
-            ref={buttonRef}
-            type="button"
-            aria-pressed={isRecording}
-            aria-busy={busy}
-            aria-keyshortcuts="Alt+Shift+V"
-            onClick={toggleListening}
-            className={secondaryButton}
-          >
-            {isRecording
-              ? t('voiceCommands.stopButton')
-              : busy
-                ? t('voiceCommands.processing')
-                : t('voiceCommands.button')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={wakeEnabled}
-            disabled={!wakeSupported}
-            onClick={toggleWake}
-            className={secondaryButton}
-          >
-            {wakeEnabled ? t('voiceCommands.wakeOn') : t('voiceCommands.wakeOff')}
-          </button>
-          <button
-            type="button"
-            aria-expanded={showHelp}
-            onClick={() => setShowHelp((prev) => !prev)}
-            className={secondaryButton}
-          >
-            {showHelp ? t('voiceCommands.hideHelp') : t('voiceCommands.showHelp')}
-          </button>
-        </div>
+      <div>
+        <h2 id="voice-commands-heading" className="text-lg font-bold">
+          {t('voiceCommands.title')}
+        </h2>
+        <p className="mt-1 text-base">{t('voiceCommands.hint')}</p>
+      </div>
+
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-pressed={isRecording}
+        aria-busy={busy}
+        aria-keyshortcuts="Alt+Shift+V"
+        onClick={toggleListening}
+        className={`touch-target mt-4 flex min-h-[4.5rem] w-full items-center justify-center gap-3 rounded-2xl px-8 py-4 text-2xl font-extrabold text-white shadow ${
+          isRecording ? 'bg-red-800 hover:bg-red-900' : 'bg-blue-800 hover:bg-blue-900'
+        }`}
+      >
+        <span aria-hidden="true" className="text-3xl">
+          🎤
+        </span>
+        {isRecording
+          ? t('voiceCommands.stopButton')
+          : busy
+            ? t('voiceCommands.processing')
+            : t('voiceCommands.button')}
+      </button>
+
+      <div className="mt-3 flex justify-end">
+        <button
+          type="button"
+          aria-expanded={showHelp}
+          onClick={() => setShowHelp((prev) => !prev)}
+          className={secondaryButton}
+        >
+          {showHelp ? t('voiceCommands.hideHelp') : t('voiceCommands.showHelp')}
+        </button>
       </div>
 
       {lastFeedback && (

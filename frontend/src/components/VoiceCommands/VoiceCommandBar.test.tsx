@@ -15,41 +15,6 @@ vi.mock('../../accessibility/earcons', () => ({ playEarcon: vi.fn(() => Promise.
 
 const t = (key: string, params: Record<string, unknown> = {}) => i18n.t(key, params)
 
-class FakeWakeRecognition {
-  static instances: FakeWakeRecognition[] = []
-  lang = ''
-  continuous = false
-  interimResults = false
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null =
-    null
-  onerror: ((event: { error: string }) => void) | null = null
-  onend: (() => void) | null = null
-
-  constructor() {
-    FakeWakeRecognition.instances.push(this)
-  }
-
-  start() {}
-  stop() {}
-  abort() {}
-
-  hear(text: string) {
-    this.onresult?.({ results: [[{ transcript: text }]] })
-  }
-}
-
-function installFakeWakeRecognition() {
-  FakeWakeRecognition.instances = []
-  Object.defineProperty(window, 'SpeechRecognition', {
-    value: FakeWakeRecognition,
-    configurable: true,
-  })
-}
-
-function removeFakeWakeRecognition() {
-  Object.defineProperty(window, 'SpeechRecognition', { value: undefined, configurable: true })
-}
-
 function LocationDisplay() {
   const loc = useLocation()
   return (
@@ -163,10 +128,12 @@ describe('VoiceCommandBar', () => {
     expect(await screen.findByTestId('voice-command-feedback')).toHaveTextContent('unknown phrase')
   })
 
-  it('disables the wake word toggle where the browser does not support it', async () => {
+  it('has one big tap-to-talk button and no always-on listening', async () => {
     renderCommandBar('/')
-    expect(screen.getByRole('button', { name: t('voiceCommands.wakeOff') })).toBeDisabled()
-    expect(screen.getByText(t('voiceCommands.wakeUnsupported'))).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: new RegExp(t('voiceCommands.button')) }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Wake word/ })).not.toBeInTheDocument()
     await expectNoAxeViolations()
   })
 
@@ -325,40 +292,17 @@ describe('VoiceCommandBar', () => {
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/history'))
   })
 
-  it('keeps the microphone off by default (the wake word is opt-in)', async () => {
-    installFakeWakeRecognition()
-    renderCommandBar('/')
-    expect(FakeWakeRecognition.instances).toHaveLength(0)
-    const toggle = screen.getByRole('button', { name: t('voiceCommands.wakeOff') })
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    expect(toggle).not.toBeDisabled()
-    await expectNoAxeViolations()
-    removeFakeWakeRecognition()
-  })
-
-  it('greets the student after the wake word, then listens', async () => {
+  it('tapping the big button starts listening immediately', async () => {
     installMediaMocks()
-    const server = installFakeServer({})
-    installFakeWakeRecognition()
-    window.localStorage.setItem('myetsi.wakeWord', 'true')
+    installFakeServer({})
+    const user = userEvent.setup()
     renderCommandBar('/')
-    const recognition = FakeWakeRecognition.instances.at(-1)
-    expect(recognition).toBeDefined()
-    act(() => recognition?.hear('myet si'))
-
-    await waitFor(() =>
-      expect(server.callsTo('POST /api/speech/synthesize').length).toBeGreaterThan(0),
-    )
-    const greeting = server.callsTo('POST /api/speech/synthesize')[0].body as { text: string }
-    expect(greeting.text).toContain('သူငယ်ချင်း')
-    expect(greeting.text).toContain('ဘာကူညီပေးရမလဲ')
-
+    await user.click(screen.getByRole('button', { name: new RegExp(t('voiceCommands.button')) }))
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: t('voiceCommands.stopButton') }),
       ).toBeInTheDocument(),
     )
-    removeFakeWakeRecognition()
   }, 15_000)
 
   it('asks once more when the first answer names no destination', async () => {
@@ -378,18 +322,17 @@ describe('VoiceCommandBar', () => {
         }
       },
     })
-    installFakeWakeRecognition()
-    window.localStorage.setItem('myetsi.wakeWord', 'true')
+    const user = userEvent.setup()
     renderCommandBar('/')
-    act(() => FakeWakeRecognition.instances.at(-1)?.hear('myet si'))
 
     const stopButton = () => screen.getByRole('button', { name: t('voiceCommands.stopButton') })
-    const stopListening = async () => {
+    const tapAndStop = async () => {
+      await user.click(screen.getByRole('button', { name: new RegExp(t('voiceCommands.button')) }))
       await waitFor(() => expect(stopButton()).toBeInTheDocument())
       act(() => FakeMediaRecorder.instances.at(-1)?.stop())
     }
 
-    await stopListening()
+    await tapAndStop()
     await waitFor(() =>
       expect(
         server
@@ -398,8 +341,7 @@ describe('VoiceCommandBar', () => {
       ).toBe(true),
     )
 
-    await stopListening()
+    await tapAndStop()
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/history'))
-    removeFakeWakeRecognition()
   }, 20_000)
 })

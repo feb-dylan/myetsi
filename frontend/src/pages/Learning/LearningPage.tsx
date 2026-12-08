@@ -47,7 +47,6 @@ import {
   parseSessionChoice,
   subscribeAppCommands,
 } from '../../services/voiceCommands'
-import { wakeWordSupported } from '../../services/wakeWord'
 
 const GRADE: Grade = 12
 export { SPEAK_STORAGE_KEY, SUBJECT_STORAGE_KEY }
@@ -97,8 +96,6 @@ interface SessionSetupState {
   free: boolean
   language?: AnswerLanguage
 }
-
-const WAKE_WORD_STORAGE_KEY = 'myetsi.wakeWord'
 
 function loadSubject(): SubjectId {
   const saved = readStorage(SUBJECT_STORAGE_KEY)
@@ -434,10 +431,7 @@ export function LearningPage() {
     const audioDone = !speak || audio.state === 'ended' || audio.state === 'stopped'
     if (!audioDone) return
     promptedAnswerRef.current = key
-    dispatchVoicePrompt({
-      message: t('learnSession.postAnswer'),
-      listenAfter: wakeWordSupported() && readStorage(WAKE_WORD_STORAGE_KEY) === 'true',
-    })
+    dispatchVoicePrompt({ message: t('learnSession.postAnswer'), listenAfter: false })
   }, [audio.state, session.messages, speak, t])
 
   useKeyboardShortcuts([
