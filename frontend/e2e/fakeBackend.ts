@@ -75,6 +75,18 @@ const SESSION = {
   questions_asked: 1,
 }
 
+const SAMPLE_BOOK = {
+  id: 'b1',
+  title: 'ဇီဝဗေဒ ဖတ်စာအုပ်',
+  grade: 12,
+  subject: 'biology',
+  language: 'my',
+  status: 'ready',
+  parts_total: 1,
+  parts_ready: 1,
+  chapters: [{ name: 'အခန်း ၁', parts: 1, parts_ready: 1, questions: 1 }],
+}
+
 const err = (code: string) => ({ detail: { code, message: code } })
 
 export interface FakeState {
@@ -114,6 +126,34 @@ export async function fakeBackend(page: Page, { signedIn = false } = {}): Promis
         return json(200, DETAIL)
       case 'GET /api/learning-sessions':
         return json(200, { sessions: [SESSION] })
+      case 'GET /api/progress':
+        return json(200, { saving: state.signedIn, books: [], quiz_attempts: [] })
+      case 'GET /api/library/books':
+        return json(200, { books: [SAMPLE_BOOK], can_manage: false })
+      case 'POST /api/ocr/extract':
+        return json(200, {
+          text: 'ဆဲလ်သည် သက်ရှိတို့၏ အခြေခံ ဖြစ်သည်။',
+          language: 'my',
+          processing_ms: 1200,
+          engine: 'tesseract',
+        })
+      case 'POST /api/braille/translate':
+        return json(200, {
+          unicode: '⠁⠃⠉',
+          brf: 'ABC',
+          language: 'my',
+          contracted: false,
+          pages: 1,
+        })
+      case 'POST /api/voice/command':
+      case 'POST /api/voice/command/match':
+        return json(200, {
+          recognized: true,
+          action: 'navigate',
+          target: '/study',
+          transcript: 'study',
+          confidence: 1,
+        })
       default:
         return json(404, err('not_found'))
     }

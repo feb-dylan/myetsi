@@ -452,7 +452,7 @@ describe('Learning page: language and mode switches', () => {
     expect(screen.getByRole('group', { name: 'မေးခွန်းနှင့် အဖြေ ဘာသာစကား' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'အဖြေ ရယူရာနေရာ' })).toBeInTheDocument()
     expect(burmese()).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'ဇီဝဗေဒ ဖတ်စာအုပ်မှ' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'မြန်မာစာ ဖတ်စာအုပ်မှ' })).toBeChecked()
   })
 
   it('switching to English tells the server, announces it and is remembered', async () => {

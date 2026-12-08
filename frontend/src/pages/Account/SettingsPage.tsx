@@ -25,8 +25,7 @@ import { describeError, errorCode } from './accountErrors'
 
 const LANGUAGES: Language[] = ['my', 'en']
 
-// DEMO: hidden. Set to true to bring back the "Delete account" section.
-const SHOW_DELETE_ACCOUNT = false
+const SHOW_DELETE_ACCOUNT = true
 
 /** Settings for signed-in students: profile, accessibility, privacy, password, account. */
 export function SettingsPage() {
@@ -225,7 +224,7 @@ function SettingsForms({ student }: { student: Student }) {
 
   return (
     <>
-      <form onSubmit={saveProfile} noValidate className="mt-6 space-y-8">
+      <form id="settings-profile-form" onSubmit={saveProfile} noValidate className="mt-6 space-y-8">
         <section aria-labelledby="settings-profile" className="space-y-5">
           <h2 id="settings-profile" className="text-2xl font-bold">
             {t('settings.profileTitle')}
@@ -276,7 +275,11 @@ function SettingsForms({ student }: { student: Student }) {
             <select
               id="settings-language"
               value={language}
-              onChange={(event) => setLanguage(event.target.value as Language)}
+              onChange={(event) => {
+                const next = event.target.value as Language
+                setLanguage(next)
+                void i18n.changeLanguage(next)
+              }}
               className={inputClass}
             >
               {LANGUAGES.map((code) => (

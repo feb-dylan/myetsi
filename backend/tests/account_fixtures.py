@@ -17,6 +17,7 @@ from app.main import app
 from app.services.accounts import AuthService
 from app.services.history import HistoryService
 from app.services.students import StudentService
+from app.services.study_progress import StudyProgressService
 from tests.db_utils import migrated_engine, seeded_sessionmaker
 
 FAST = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
@@ -31,6 +32,7 @@ class Accounts:
     auth: AuthService
     students: StudentService
     history: HistoryService
+    progress: StudyProgressService
     policy: AuthPolicy
 
     def client(self) -> TestClient:
@@ -58,14 +60,20 @@ def accounts(tmp_path):
         auth=AuthService(db, passwords=passwords),
         students=StudentService(db, passwords),
         history=HistoryService(db),
+        progress=StudyProgressService(db),
         policy=policy,
     )
-    app.state.auth, app.state.students, app.state.history = env.auth, env.students, env.history
+    app.state.auth, app.state.students, app.state.history, app.state.progress = (
+        env.auth,
+        env.students,
+        env.history,
+        env.progress,
+    )
     app.state.auth_policy = policy
     app.state.tutor_limits = TutorLimits(
         per_client=SlidingWindowLimiter(0, 60), overall=SlidingWindowLimiter(0, 60)
     )
     yield env
-    app.state.auth = app.state.students = app.state.history = None
+    app.state.auth = app.state.students = app.state.history = app.state.progress = None
     app.state.auth_policy = AuthPolicy.from_settings(Settings(_env_file=None))
     app.state.tutor_limits = TutorLimits.from_settings(Settings(_env_file=None))

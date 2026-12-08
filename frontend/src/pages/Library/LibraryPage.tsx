@@ -24,6 +24,9 @@ function errorKey(err: unknown): string {
     'bad_encoding',
     'no_text',
     'bad_pdf',
+    'bad_image',
+    'ocr_unavailable',
+    'ocr_failed',
     'unsupported_type',
     'too_large',
     'forbidden',
@@ -174,7 +177,7 @@ function LibraryManager() {
               ref={fileRef}
               id="library-file"
               type="file"
-              accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+              accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp,application/pdf,text/plain,text/markdown,image/png,image/jpeg,image/webp"
               aria-describedby="library-file-hint"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               className={inputClass}

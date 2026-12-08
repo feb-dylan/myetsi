@@ -71,6 +71,15 @@ ErrorCode = Literal[
     "bad_pdf",
     "title_required",
     "bad_document",
+    # OCR / Computer vision
+    "ocr_unavailable",
+    "bad_image",
+    "ocr_failed",
+    # Braille
+    "braille_unavailable",
+    # Study progress
+    "progress_unavailable",
+    "attempt_not_found",
 ]
 
 

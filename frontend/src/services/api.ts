@@ -55,6 +55,15 @@ export const API_ERROR_CODES = [
   'bad_pdf',
   'title_required',
   'bad_document',
+  // OCR / Computer vision
+  'ocr_unavailable',
+  'bad_image',
+  'ocr_failed',
+  // Braille
+  'braille_unavailable',
+  // Study progress
+  'progress_unavailable',
+  // TTS
   'tts_unavailable',
   'synthesis_failed',
   'text_too_long',
@@ -239,6 +248,33 @@ export async function synthesizeSpeech(
   return response.blob()
 }
 
+export interface OcrResult {
+  text: string
+  language: 'my' | 'en'
+  processing_ms: number
+  engine: string
+}
+
+/** Extract Burmese/English text from a page image (raw request body, in memory on server). */
+export function extractImageText(
+  file: File | Blob,
+  {
+    language = 'auto',
+    timeoutMs = 60_000,
+  }: { language?: 'auto' | 'my' | 'en'; timeoutMs?: number } = {},
+): Promise<OcrResult> {
+  const query = language === 'auto' ? '' : `?language=${language}`
+  return send<OcrResult>(
+    'POST',
+    `/api/ocr/extract${query}`,
+    file,
+    file.type || 'application/octet-stream',
+    {
+      timeoutMs,
+    },
+  )
+}
+
 /** Upload a file as the raw request body (library books). */
 export function postFile<T>(path: string, file: File, timeoutMs = 300_000): Promise<T> {
   return send<T>('POST', path, file, file.type || 'application/octet-stream', {
@@ -268,9 +304,7 @@ export const SUBJECT_IDS = [
 
 export type SubjectId = (typeof SUBJECT_IDS)[number]
 
-// DEMO: hidden. Only Biology has a textbook loaded, so the showcase lists Biology only.
-// To bring all six subjects back: `export const VISIBLE_SUBJECT_IDS = SUBJECT_IDS`
-export const VISIBLE_SUBJECT_IDS: readonly SubjectId[] = ['biology']
+export const VISIBLE_SUBJECT_IDS: readonly SubjectId[] = SUBJECT_IDS
 
 /** Grades the tutor supports (backend app/core/curriculum.py). Grade 12 only for now. */
 export const SUPPORTED_GRADES = [12] as const

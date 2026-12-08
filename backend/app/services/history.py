@@ -21,7 +21,9 @@ from app.models import (
     Grade,
     LearningSession,
     Message,
+    QuizAttempt,
     StudentProfile,
+    StudyProgress,
     Subject,
 )
 from app.models.base import utcnow
@@ -275,10 +277,12 @@ class HistoryService:
             return result.rowcount > 0
 
     def delete_all(self, user_id: uuid.UUID) -> None:
-        """Delete every saved conversation and study session of this student."""
+        """Delete every saved conversation, study session, quiz attempt and progress row."""
         with self._sessions() as session:
             session.execute(delete(Conversation).where(Conversation.user_id == user_id))
             session.execute(delete(LearningSession).where(LearningSession.user_id == user_id))
+            session.execute(delete(QuizAttempt).where(QuizAttempt.user_id == user_id))
+            session.execute(delete(StudyProgress).where(StudyProgress.user_id == user_id))
             session.commit()
 
     # --- study sessions ---

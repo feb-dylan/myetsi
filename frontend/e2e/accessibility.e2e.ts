@@ -52,6 +52,12 @@ const PAGES: PageCase[] = [
     ready: (p) => expect(p.getByRole('region', { name: t('history.sessionsTitle') })).toBeVisible(),
   },
   {
+    name: 'study',
+    path: '/study',
+    signedIn: false,
+    ready: (p) => expect(p.getByRole('radio', { name: 'ဇီဝဗေဒ ဖတ်စာအုပ်' })).toBeVisible(),
+  },
+  {
     name: 'saved conversation',
     path: '/history/c1',
     signedIn: true,

@@ -15,6 +15,7 @@ import {
   type ConversationSummary,
   type StudySession,
 } from '../../services/account'
+import { getProgressOverview, type QuizAttempt } from '../../services/progress'
 import { formatDateTime, minutesBetween } from '../../utils/formatDate'
 import { errorCode } from '../Account/accountErrors'
 
@@ -41,6 +42,7 @@ type Loaded = {
   conversations: ConversationSummary[]
   total: number
   sessions: StudySession[]
+  quizAttempts: QuizAttempt[]
 }
 type State = { status: 'loading' } | { status: 'error' } | Loaded
 
@@ -56,10 +58,19 @@ function History() {
 
   useEffect(() => {
     let active = true
-    Promise.all([listConversations(PAGE_SIZE, 0), listStudySessions()])
-      .then(([page, studies]) => {
+    Promise.all([
+      listConversations(PAGE_SIZE, 0),
+      listStudySessions(),
+      getProgressOverview().catch(() => null),
+    ])
+      .then(([page, studies, progress]) => {
         if (!active) return
-        setState({ status: 'ready', ...page, sessions: studies.sessions })
+        setState({
+          status: 'ready',
+          ...page,
+          sessions: studies.sessions,
+          quizAttempts: progress?.quiz_attempts ?? [],
+        })
       })
       .catch((err: unknown) => {
         if (!active) return
@@ -190,6 +201,43 @@ function History() {
               )
             })}
           </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="history-scores" className="mt-10">
+        <h2 id="history-scores" className="text-2xl font-bold">
+          {t('history.scoresTitle')}
+        </h2>
+        {state.quizAttempts.length === 0 ? (
+          <p className="mt-4 text-lg">{t('history.scoresEmpty')}</p>
+        ) : (
+          <>
+            <ul className="mt-4 list-disc space-y-2 ps-8 text-lg">
+              {state.quizAttempts.map((q) => (
+                <li key={q.id}>
+                  {q.finished_at
+                    ? t('history.scoreAttempt', {
+                        title: q.book_title,
+                        score: q.score,
+                        total: q.total,
+                        date: formatDateTime(q.finished_at, i18n.language),
+                      })
+                    : t('history.scoreInProgress', {
+                        title: q.book_title,
+                        done: q.current_index,
+                        total: q.total,
+                        score: q.score,
+                        date: formatDateTime(q.started_at, i18n.language),
+                      })}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4">
+              <Link to="/study" className={linkClass}>
+                {t('history.resumeInStudy')}
+              </Link>
+            </div>
+          </>
         )}
       </section>
     </>

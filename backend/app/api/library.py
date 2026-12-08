@@ -213,6 +213,8 @@ _DOCUMENT_ERROR_CODES = (
     ("No text could be read", "no_text"),
     ("no usable text", "no_text"),
     ("Cannot open the PDF", "bad_pdf"),
+    ("Cannot open the image", "bad_image"),
+    ("OCR is not available", "ocr_unavailable"),
     ("title is required", "title_required"),
 )
 
@@ -256,7 +258,7 @@ async def upload_book(
     file_name = unquote(request.headers.get("x-file-name", "")).strip() or "book.txt"
     suffix = Path(file_name).suffix.lower()
     if suffix not in SUPPORTED_SUFFIXES:
-        raise api_error(415, "unsupported_type", "Use a PDF, .txt or .md file.")
+        raise api_error(415, "unsupported_type", "Use a PDF, .txt, .md or image file.")
     data = await _read_upload(request, settings.library_max_upload_bytes)
     if not data:
         raise api_error(400, "empty", "The file is empty.")

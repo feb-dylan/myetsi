@@ -21,12 +21,12 @@ alembic==1.20.1
 # Student accounts (Phase 7): Argon2id password hashing (MIT)
 argon2-cffi==25.1.0
 
-# Textbooks + retrieval (Phase 6)
+# Textbooks + retrieval (Phase 6) + OCR (images and scanned PDFs)
 pypdfium2==5.15.2
 myanmartools==1.2.1
 tokenizers==0.23.3
-# Optional OCR for scanned PDFs: pip install pytesseract, plus the Tesseract program with
-# Burmese data ("mya"). Not required.
+pytesseract==0.3.13
+pillow==13.0.0
 
 # English questions and answers: Whisper speech-to-text (MIT) and Piper voice (GPL-3.0,
 # run as a library on our own server). Models: python -m scripts.download_models

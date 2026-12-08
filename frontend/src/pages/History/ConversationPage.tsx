@@ -9,6 +9,7 @@ import { AccountLoading, SignInRequired } from '../../components/Auth/SignInRequ
 import { ConfirmButton } from '../../components/Form/ConfirmButton'
 import { linkClass, primaryButton } from '../../components/Form/styles'
 import { PageHeading } from '../../components/PageHeading/PageHeading'
+import { BrailleExport } from '../../components/Braille/BrailleExport'
 import { Conversation } from '../../components/Tutor/Conversation'
 import {
   deleteConversation,
@@ -147,6 +148,21 @@ function SavedConversation({ id }: { id: string }) {
           {t('tutor.conversationTitle')}
         </h2>
         <Conversation messages={messages} />
+        {messages.length > 0 && (
+          <BrailleExport
+            source={{
+              kind: 'text',
+              text: messages
+                .map(
+                  (m) =>
+                    `${m.role === 'user' ? t('tutor.youLabel') : t('tutor.tutorLabel')}: ${m.content}`,
+                )
+                .join('\n\n'),
+              language: 'my',
+              filenameBase: conversation.title,
+            }}
+          />
+        )}
       </section>
 
       <div className="mt-8 space-y-4">

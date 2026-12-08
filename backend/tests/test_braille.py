@@ -68,3 +68,58 @@ def test_wrapping_and_pages():
 def test_tables_are_shipped_with_the_app():
     engine = BurmeseBraille(Path(__file__).parent.parent / "app" / "data" / "braille")
     assert engine.table.chars  # loaded from the bundled table files
+
+
+def test_braille_translate_endpoint():
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.post(
+            "/api/braille/translate",
+            json={"text": "Hello", "language": "en", "contracted": False},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["unicode"] == "⠠⠓⠑⠇⠇⠕"
+        assert body["brf"].startswith(",HELLO")
+        assert body["pages"] == 1
+
+        r_my = client.post(
+            "/api/braille/translate",
+            json={"text": "ကေ", "language": "my", "contracted": True},
+        )
+        assert r_my.status_code == 200
+        assert r_my.json()["unicode"]
+
+
+def test_braille_book_endpoint_and_brf_download(accounts, tmp_path):
+    from app.main import app
+    from app.services.study_material import StudyMaterialService
+    from app.services.textbook_ingestion import ingest_textbook
+
+    app.state.braille = BrailleService()
+    app.state.study = StudyMaterialService(accounts.db, None)
+
+    book_file = tmp_path / "bio.md"
+    book_file.write_text("# Chapter 1\n<!-- page 1 -->\nCells are basic units.", encoding="utf-8")
+    with accounts.db() as db:
+        ingested = ingest_textbook(
+            db, book_file, grade=12, subject="biology", title="Bio Book", embedder=None
+        )
+        db.commit()
+
+    client = accounts.client()
+    r_json = client.get(f"/api/braille/books/{ingested.textbook_id}")
+    assert r_json.status_code == 200
+    data = r_json.json()
+    assert data["title"] == "Bio Book"
+    assert data["language"] == "en"
+    assert ",BIO" in data["brf"]
+
+    r_dl = client.get(f"/api/braille/books/{ingested.textbook_id}?download=true&format=brf")
+    assert r_dl.status_code == 200
+    assert ".brf" in r_dl.headers["content-disposition"]
+    assert ",BIO" in r_dl.text

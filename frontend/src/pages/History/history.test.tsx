@@ -94,6 +94,29 @@ describe('History page', () => {
           ],
         },
       },
+      'GET /api/progress': {
+        status: 200,
+        body: {
+          saving: true,
+          books: [],
+          quiz_attempts: [
+            {
+              id: 'qa1',
+              book_id: 'b1',
+              book_title: 'ဇီဝဗေဒ ဖတ်စာအုပ်',
+              subject: 'biology',
+              language: 'my',
+              chapter: null,
+              current_index: 5,
+              score: 4,
+              total: 5,
+              started_at: '2026-11-20T02:00:00Z',
+              finished_at: '2026-11-20T02:10:00Z',
+              updated_at: '2026-11-20T02:10:00Z',
+            },
+          ],
+        },
+      },
     })
     renderAt('/history')
     const list = await screen.findByRole('region', { name: t('history.conversationsTitle') })
@@ -105,6 +128,8 @@ describe('History page', () => {
     const sessions = screen.getByRole('region', { name: t('history.sessionsTitle') })
     expect(within(sessions).getAllByRole('listitem')).toHaveLength(1)
     expect(within(sessions).getByRole('listitem')).toHaveTextContent('25')
+    const scores = screen.getByRole('region', { name: t('history.scoresTitle') })
+    expect(within(scores).getByText(/ဇီဝဗေဒ ဖတ်စာအုပ်.*5 ခုအနက် 4 ခု/)).toBeInTheDocument()
     // No "show more" when everything is shown.
     expect(screen.queryByRole('button', { name: t('history.showMore') })).toBeNull()
   })
@@ -213,9 +238,11 @@ describe('Saved conversation page', () => {
     await user.click(await screen.findByRole('button', { name: t('history.delete') }))
     expect(screen.getByText(t('history.deleteConfirm'))).toHaveFocus()
     await user.click(screen.getByRole('button', { name: t('settings.confirmYes') }))
-    expect(
-      await screen.findByRole('heading', { level: 1, name: t('pages.history.title') }),
-    ).toHaveFocus()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 1, name: t('pages.history.title') }),
+      ).toHaveFocus(),
+    )
     expect(api.callsTo('DELETE /api/conversations/c1')).toHaveLength(1)
   })
 

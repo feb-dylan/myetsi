@@ -9,7 +9,18 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, conversation, library, session, speech, students
+from app.api import (
+    auth,
+    braille,
+    conversation,
+    library,
+    ocr,
+    progress,
+    session,
+    speech,
+    students,
+    voice,
+)
 from app.api.errors import validation_error_handler
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import SlidingWindowLimiter
@@ -19,8 +30,10 @@ from app.db.migrate import upgrade_to_head
 from app.db.seed import ensure_curriculum
 from app.services.accounts import AuthService
 from app.services.ai_tutor import AITutorService, build_language_model
+from app.services.braille import BrailleService
 from app.services.history import HistoryService
 from app.services.llm.base import LLMError
+from app.services.ocr import OcrService, tesseract_available
 from app.services.rag.embedder import build_embedder
 from app.services.speech_to_text import (
     SpeechToTextService,
@@ -29,6 +42,7 @@ from app.services.speech_to_text import (
 )
 from app.services.students import StudentService
 from app.services.study_material import StudyMaterialService
+from app.services.study_progress import StudyProgressService
 from app.services.text_to_speech import (
     TextToSpeechService,
     build_english_synthesizer,
@@ -85,6 +99,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception:
             logger.exception("English TTS failed to load; English answers will be text only")
 
+    # Image OCR (Tesseract + tessdata_best). Without it, image OCR returns 503 ocr_unavailable.
+    app.state.ocr = None
+    if settings.ocr_enabled and tesseract_available(
+        tesseract_cmd=settings.ocr_tesseract_cmd, tessdata_dir=settings.ocr_tessdata_path
+    ):
+        app.state.ocr = OcrService(settings)
+        logger.info("OCR ready: tesseract")
+    elif settings.ocr_enabled:
+        logger.info("OCR disabled: Tesseract with mya data not found")
+
+    # Braille translation (liblouis Burmese tables + English UEB grade 1).
+    app.state.braille = None
+    try:
+        app.state.braille = await run_in_threadpool(BrailleService)
+        logger.info("Braille ready")
+    except Exception:
+        logger.exception("Braille tables failed to load; Braille export disabled")
+
     # Database (migrations + curriculum seed). Without it, accounts answer 503 and textbook
     # retrieval is off; guests can still use the tutor.
     database_ready = False
@@ -95,7 +127,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.exception("Database failed to start; accounts and textbook retrieval disabled")
 
     # Student accounts and learning history (Phase 7).
-    app.state.auth = app.state.students = app.state.history = None
+    app.state.auth = app.state.students = app.state.history = app.state.progress = None
     if database_ready:
         sessions = get_sessionmaker()
         passwords = Passwords(max_concurrent=settings.auth_max_concurrent_password_hashes)
@@ -104,6 +136,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.students = StudentService(sessions, passwords)
         app.state.history = HistoryService(sessions)
+        app.state.progress = StudyProgressService(sessions)
 
     # Textbook retrieval (Phase 6). Without it the tutor still answers, but every answer is
     # marked as not checked against a textbook.
@@ -188,11 +221,15 @@ def create_app() -> FastAPI:
     app.state.tts = None
     app.state.tts_en = None
     app.state.retrieval = None
+    app.state.ocr = None
+    app.state.braille = None
+    app.state.ocr_limiter = SlidingWindowLimiter(settings.ocr_rate_limit_per_client_per_minute, 60)
     app.state.tts_limiter = SlidingWindowLimiter(settings.tts_rate_limit_per_client_per_minute, 60)
     app.state.tutor_limits = conversation.TutorLimits.from_settings(settings)
     app.state.auth = None
     app.state.students = None
     app.state.history = None
+    app.state.progress = None
     app.state.study = None
     app.state.auth_policy = auth.AuthPolicy.from_settings(settings)
 
@@ -208,11 +245,15 @@ def create_app() -> FastAPI:
 
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.include_router(speech.router)
+    app.include_router(ocr.router)
     app.include_router(conversation.router)
     app.include_router(session.router)
     app.include_router(auth.router)
     app.include_router(students.router)
     app.include_router(library.router)
+    app.include_router(progress.router)
+    app.include_router(braille.router)
+    app.include_router(voice.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

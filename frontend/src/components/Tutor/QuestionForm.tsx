@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { secondaryButton } from '../AudioPlayer/AudioPlayer'
@@ -10,6 +10,9 @@ interface Props {
   busy: boolean
   /** Resolves true when the question was answered; the box is then cleared. */
   onAsk: (question: string) => Promise<boolean>
+  value?: string
+  onValueChange?: (value: string) => void
+  textareaRef?: RefObject<HTMLTextAreaElement | null>
 }
 
 /**
@@ -20,9 +23,11 @@ interface Props {
  * composing a character (Burmese keyboards), so it never sends half a word.
  * The button uses aria-disabled rather than disabled while busy, so it keeps focus.
  */
-export function QuestionForm({ busy, onAsk }: Props) {
+export function QuestionForm({ busy, onAsk, value, onValueChange, textareaRef }: Props) {
   const { t } = useTranslation()
-  const [question, setQuestion] = useState('')
+  const [internal, setInternal] = useState('')
+  const question = value ?? internal
+  const setQuestion = onValueChange ?? setInternal
 
   async function submit() {
     if (busy) return
@@ -50,6 +55,7 @@ export function QuestionForm({ busy, onAsk }: Props) {
         {t('tutor.questionHint')}
       </p>
       <textarea
+        ref={textareaRef}
         id="tutor-question"
         lang="my"
         rows={3}

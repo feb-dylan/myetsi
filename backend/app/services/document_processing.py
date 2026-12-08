@@ -15,12 +15,17 @@ PDFs) are detected and rejected with a clear message rather than stored as garba
 
 import hashlib
 import re
-import shutil
 import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.services.ocr import (
+    IMAGE_SUFFIXES,
+    OcrError,
+    ocr_pil_image,
+    tesseract_available,
+)
 from app.utils.myanmar import is_myanmar_char
 
 # Chunks are sized for the e5 encoder (512 tokens) and for the tutor prompt.
@@ -158,26 +163,32 @@ def read_text_document(text: str) -> list[Page]:
 
 
 def ocr_available() -> bool:
-    """True when Tesseract with Burmese ("mya") data is installed (optional)."""
-    try:
-        import pytesseract
-    except ImportError:
-        return False
-    if not shutil.which("tesseract") and not getattr(
-        pytesseract.pytesseract, "tesseract_cmd", ""
-    ).endswith("exe"):
-        return False
-    try:
-        return "mya" in pytesseract.get_languages(config="")
-    except Exception:
-        return False
+    """True when Tesseract with Burmese ("mya") data is installed."""
+    return tesseract_available()
 
 
 def _ocr_page(page) -> str:  # pragma: no cover - needs Tesseract installed
-    import pytesseract
-
     image = page.render(scale=300 / 72).to_pil()  # 300 dpi
-    return pytesseract.image_to_string(image, lang="mya+eng")
+    return ocr_pil_image(image)
+
+
+def read_image_document(path: Path, *, page_offset: int = 0) -> list[Page]:
+    """Single page photo (.png/.jpg/.webp) -> Page via Tesseract OCR."""
+    from PIL import Image, UnidentifiedImageError
+
+    if not ocr_available():
+        raise DocumentError("OCR is not available right now. Install Tesseract OCR.")
+    try:
+        with Image.open(path) as raw_image:
+            raw_image.load()
+            image = raw_image.copy()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise DocumentError(f"Cannot open the image: {exc}") from exc
+    try:
+        text = ocr_pil_image(image)
+    except OcrError as exc:
+        raise DocumentError(exc.message) from exc
+    return [Page(1 + page_offset, normalize_text(text), ocr=True)]
 
 
 def read_pdf(path: Path, *, page_offset: int = 0, ocr: bool | None = None) -> list[Page]:
@@ -262,7 +273,7 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
 
 # --- Entry point ---------------------------------------------------------------------------
 
-SUPPORTED_SUFFIXES = {".pdf", ".txt", ".md"}
+SUPPORTED_SUFFIXES = {".pdf", ".txt", ".md", *IMAGE_SUFFIXES}
 
 
 def file_sha256(path: Path) -> str:
@@ -278,9 +289,13 @@ def process_document(
 ) -> ProcessedDocument:
     suffix = path.suffix.lower()
     if suffix not in SUPPORTED_SUFFIXES:
-        raise DocumentError(f"Unsupported file type {suffix!r}: use PDF, .txt or .md.")
+        raise DocumentError(f"Unsupported file type {suffix!r}: use PDF, .txt, .md or an image.")
     if suffix == ".pdf":
         pages = read_pdf(path, page_offset=page_offset, ocr=ocr)
+    elif suffix in IMAGE_SUFFIXES:
+        if ocr is False:
+            raise DocumentError("OCR is required to read image files.")
+        pages = read_image_document(path, page_offset=page_offset)
     else:
         try:
             raw = path.read_text(encoding="utf-8")

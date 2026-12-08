@@ -187,6 +187,153 @@ describe('Study page', () => {
     )
     expect(await screen.findByTestId('quiz-feedback')).toHaveTextContent('မှန်ပါတယ်')
   })
+  it('resumes an unfinished quiz for a signed-in student and saves the final score', async () => {
+    const user = userEvent.setup()
+    const QUESTION_2 = { ...QUESTION, id: 'q2', question: 'Second question?' }
+    const server = studyServer({
+      'GET /api/students/me': ME_SIGNED_IN,
+      'GET /api/progress': {
+        status: 200,
+        body: {
+          saving: true,
+          books: [
+            {
+              book_id: 'b-en',
+              book_title: EN_BOOK.title,
+              subject: 'biology',
+              language: 'en',
+              chapter: null,
+              last_activity: 'quiz',
+              summary_part_index: 0,
+              summary_total_parts: 0,
+              summary_completed: false,
+              quiz_best_score: null,
+              quiz_last_score: null,
+              quiz_total: null,
+              quiz_attempt_count: 0,
+              active_attempt_id: 'att-1',
+              active_attempt_index: 1,
+              active_attempt_score: 1,
+              active_attempt_total: 2,
+              updated_at: '2026-12-01T10:00:00Z',
+            },
+          ],
+          quiz_attempts: [],
+        },
+      },
+      'GET /api/progress/quiz/att-1/resume': {
+        status: 200,
+        body: {
+          attempt: {
+            id: 'att-1',
+            book_id: 'b-en',
+            book_title: EN_BOOK.title,
+            subject: 'biology',
+            language: 'en',
+            chapter: null,
+            current_index: 1,
+            score: 1,
+            total: 2,
+            started_at: '2026-12-01T10:00:00Z',
+            finished_at: null,
+            updated_at: '2026-12-01T10:00:00Z',
+          },
+          questions: [QUESTION, QUESTION_2],
+        },
+      },
+      'POST /api/library/quiz/q2/answer': {
+        status: 200,
+        body: {
+          understood: true,
+          chosen_index: 1,
+          correct: true,
+          correct_index: 1,
+          correct_option: 'Thymine',
+          explanation: 'Correct!',
+          page: 23,
+          last_page: 23,
+        },
+      },
+      'POST /api/progress/quiz/att-1/update': {
+        status: 200,
+        body: {
+          attempt: {
+            id: 'att-1',
+            book_id: 'b-en',
+            book_title: EN_BOOK.title,
+            subject: 'biology',
+            language: 'en',
+            chapter: null,
+            current_index: 2,
+            score: 2,
+            total: 2,
+            started_at: '2026-12-01T10:00:00Z',
+            finished_at: '2026-12-01T10:01:00Z',
+            updated_at: '2026-12-01T10:01:00Z',
+          },
+          progress: null,
+        },
+      },
+    })
+    renderAt('/study')
+    const resumeBtn = await screen.findByRole('button', { name: 'စာမေးပွဲ ဆက်ဖြေရန်' })
+    await user.click(resumeBtn)
+
+    expect(await screen.findByRole('heading', { name: 'မေးခွန်း 2 / 2' })).toBeInTheDocument()
+    expect(screen.getByText('Second question?')).toBeInTheDocument()
+    await user.keyboard('b')
+
+    await waitFor(() =>
+      expect(server.callsTo('POST /api/progress/quiz/att-1/update')[0]?.body).toEqual({
+        current_index: 2,
+        score: 2,
+        finished: true,
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: 'ရလဒ် ကြည့်ရန်' }))
+    expect(await screen.findByRole('heading', { name: '2 ခုအနက် 2 ခု မှန်ပါသည်' })).toBeInTheDocument()
+  })
+
+  it('bookmarks summary part position for guests and resumes at that part', async () => {
+    const user = userEvent.setup()
+    studyServer({
+      'GET /api/library/books/b-en/summary': {
+        status: 200,
+        body: {
+          book_id: 'b-en',
+          title: EN_BOOK.title,
+          language: 'en',
+          parts: [
+            {
+              id: 'p1',
+              chapter: 'Ch 1',
+              first_page: 1,
+              last_page: 2,
+              summary: 'First summary part.',
+              segments: ['First summary part.'],
+            },
+            {
+              id: 'p2',
+              chapter: 'Ch 2',
+              first_page: 3,
+              last_page: 4,
+              summary: 'Second summary part.',
+              segments: ['Second summary part.'],
+            },
+          ],
+        },
+      },
+    })
+    window.sessionStorage.clear()
+    renderAt('/study')
+    await user.click(await screen.findByRole('button', { name: 'အနှစ်ချုပ် နားထောင်ရန်' }))
+    await user.click(await screen.findByRole('button', { name: /အပိုင်း 2 မှစ၍/ }))
+    await user.click(screen.getByRole('button', { name: 'စာအုပ်ရွေးရန် ပြန်သွားရန်' }))
+
+    const continueBtn = await screen.findByRole('button', { name: 'အနှစ်ချုပ် ဆက်နားထောင်ရန်' })
+    await user.click(continueBtn)
+    await waitFor(() => expect(document.getElementById('summary-part-1')).toHaveFocus())
+  })
 })
 
 describe('Study page: letter keys', () => {
@@ -280,6 +427,7 @@ describe('Library page (helpers)', () => {
 
     const file = new File(['# Chapter 1\nText.'], 'bio.md', { type: 'text/markdown' })
     await user.upload(screen.getByLabelText('ဖိုင်'), file)
+    await user.selectOptions(screen.getByLabelText('ဘာသာရပ် ရွေးရန်'), 'biology')
     await user.type(screen.getByRole('textbox', { name: /စာအုပ်အမည်/ }), 'Biology')
     await user.click(submit)
     await waitFor(() => expect(screen.getByText('ဤဖိုင်ကို ထည့်ပြီးသား ဖြစ်ပါသည်။')).toHaveFocus())

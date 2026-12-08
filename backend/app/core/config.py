@@ -87,6 +87,13 @@ class Settings(BaseSettings):
     # Cosine similarity (e5) below which a passage is not considered relevant on its own.
     rag_min_similarity: float = 0.79
 
+    # --- OCR (images and scanned PDFs) ---
+    ocr_enabled: bool = True
+    ocr_tessdata_dir: Path = Path("models/tessdata_best")
+    ocr_tesseract_cmd: str | None = None
+    ocr_max_image_bytes: int = 10 * 1024 * 1024
+    ocr_rate_limit_per_client_per_minute: int = 20
+
     # --- AI tutor (language model) ---
     # Any OpenAI-compatible chat completions API. "none" disables the tutor (503).
     llm_provider: Literal["openai_compatible", "none"] = "openai_compatible"
@@ -125,7 +132,12 @@ class Settings(BaseSettings):
         return value
 
     @field_validator(
-        "asr_num_threads", "tts_num_threads", "llm_api_key", "frontend_dist_dir", mode="before"
+        "asr_num_threads",
+        "tts_num_threads",
+        "llm_api_key",
+        "frontend_dist_dir",
+        "ocr_tesseract_cmd",
+        mode="before",
     )
     @classmethod
     def empty_is_none(cls, value: object) -> object:
@@ -186,6 +198,11 @@ class Settings(BaseSettings):
     @property
     def tts_en_model_path(self) -> Path:
         path = self.tts_en_model_dir
+        return path if path.is_absolute() else BACKEND_DIR / path
+
+    @property
+    def ocr_tessdata_path(self) -> Path:
+        path = self.ocr_tessdata_dir
         return path if path.is_absolute() else BACKEND_DIR / path
 
 

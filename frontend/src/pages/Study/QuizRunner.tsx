@@ -9,6 +9,7 @@ import { primaryButton } from '../../components/Form/styles'
 import { VoiceControls } from '../../components/VoiceControls/VoiceControls'
 import { transcribeAudio, type AnswerLanguage } from '../../services/api'
 import { answerQuestion, type AnswerResult, type QuizQuestion } from '../../services/library'
+import { subscribeAppCommands } from '../../services/voiceCommands'
 import { OPTION_LETTERS, SPOKEN } from './spoken'
 
 interface Props {
@@ -21,6 +22,9 @@ interface Props {
   stopVoice: () => void
   onRestart: () => void
   onExit: () => void
+  initialIndex?: number
+  initialScore?: number
+  onAnswerRecorded?: (progress: { currentIndex: number; score: number; finished: boolean }) => void
 }
 
 const OPTION_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4']
@@ -45,11 +49,23 @@ function isTyping(): boolean {
  * or with Alt+Shift+1-4.
  * The feedback says whether it was right, which answer is right, why, and the page.
  */
-export function QuizRunner({ questions, language, speak, stopVoice, onRestart, onExit }: Props) {
+export function QuizRunner({
+  questions,
+  language,
+  speak,
+  stopVoice,
+  onRestart,
+  onExit,
+  initialIndex = 0,
+  initialScore = 0,
+  onAnswerRecorded,
+}: Props) {
   const { t } = useTranslation()
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(
+    Math.min(Math.max(0, initialIndex), Math.max(0, questions.length - 1)),
+  )
   const [result, setResult] = useState<AnswerResult | null>(null)
-  const [score, setScore] = useState(0)
+  const [score, setScore] = useState(initialScore)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -92,7 +108,13 @@ export function QuizRunner({ questions, language, speak, stopVoice, onRestart, o
         return
       }
       setResult(answer)
-      if (answer.correct) setScore((s) => s + 1)
+      const nextScore = answer.correct ? score + 1 : score
+      if (answer.correct) setScore(nextScore)
+      onAnswerRecorded?.({
+        currentIndex: index + 1,
+        score: nextScore,
+        finished: index + 1 >= questions.length,
+      })
       const letter = letters[answer.correct_index]
       const spoken = [
         answer.correct ? say.correct : say.wrong(letter, answer.correct_option ?? ''),
@@ -107,7 +129,7 @@ export function QuizRunner({ questions, language, speak, stopVoice, onRestart, o
       speak(spoken)
       window.setTimeout(() => feedbackRef.current?.focus(), 0)
     },
-    [letters, say, speak, t],
+    [index, letters, onAnswerRecorded, questions.length, say, score, speak, t],
   )
 
   const choose = useCallback(
@@ -156,6 +178,28 @@ export function QuizRunner({ questions, language, speak, stopVoice, onRestart, o
     }
     setIndex((i) => i + 1)
   }
+
+  // Voice commands while a quiz is on screen: next / restart / exit / read again.
+  const controlRef = useRef({ next, readQuestion, onRestart, onExit, result, done })
+  useEffect(() => {
+    controlRef.current = { next, readQuestion, onRestart, onExit, result, done }
+  })
+  useEffect(() => {
+    return subscribeAppCommands(({ action, target }) => {
+      if (action !== 'quiz_control') return
+      const control = controlRef.current
+      if (control.done) return
+      if (target === 'next') {
+        if (control.result) control.next()
+      } else if (target === 'restart') {
+        control.onRestart()
+      } else if (target === 'exit') {
+        control.onExit()
+      } else if (target === 'read_again') {
+        if (!control.result) control.readQuestion()
+      }
+    })
+  }, [])
 
   // The end: announce the score and read it aloud.
   const doneRef = useRef<HTMLHeadingElement>(null)

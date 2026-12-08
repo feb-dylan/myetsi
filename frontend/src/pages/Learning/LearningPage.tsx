@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -10,8 +10,10 @@ import { useAuth } from '../../auth/authContext'
 import { secondaryButton } from '../../components/AudioPlayer/AudioPlayer'
 import { linkClass } from '../../components/Form/styles'
 import { PageHeading } from '../../components/PageHeading/PageHeading'
+import { BrailleExport } from '../../components/Braille/BrailleExport'
 import { AnswerAudioControls } from '../../components/Tutor/AnswerAudioControls'
 import { Conversation } from '../../components/Tutor/Conversation'
+import { ImageQuestion } from '../../components/Tutor/ImageQuestion'
 import { LanguageModeSwitch } from '../../components/Tutor/LanguageModeSwitch'
 import { QuestionForm } from '../../components/Tutor/QuestionForm'
 import { SubjectPicker } from '../../components/Tutor/SubjectPicker'
@@ -40,6 +42,7 @@ import {
   SUBJECT_STORAGE_KEY,
   writeStorage,
 } from '../../services/preferences'
+import { subscribeAppCommands } from '../../services/voiceCommands'
 
 const GRADE: Grade = 12
 export { SPEAK_STORAGE_KEY, SUBJECT_STORAGE_KEY }
@@ -83,12 +86,9 @@ interface StatusMessage {
 
 function loadSubject(): SubjectId {
   const saved = readStorage(SUBJECT_STORAGE_KEY)
-  // DEMO: hidden. Was SUBJECT_IDS with default 'myanmar'. A saved subject that is hidden
-  // (e.g. 'myanmar' from an earlier visit) falls back to Biology, so the picker and the
-  // subject sent to the tutor always match.
   return saved && (VISIBLE_SUBJECT_IDS as readonly string[]).includes(saved)
     ? (saved as SubjectId)
-    : 'biology'
+    : 'myanmar'
 }
 
 function errorMessage(code: string, retryAfterSeconds?: number): StatusMessage {
@@ -119,9 +119,11 @@ export function LearningPage() {
   const [speak, setSpeak] = useState(() => readStorage(SPEAK_STORAGE_KEY) !== 'false')
   const [language, setLanguage] = useState<AnswerLanguage>(loadAnswerLanguage)
   const [mode, setMode] = useState<StudyMode>(loadStudyMode)
+  const [typedQuestion, setTypedQuestion] = useState('')
   const [status, setStatus] = useState<StatusMessage>({ key: 'session.connecting' })
   const latestAnswerRef = useRef<HTMLDivElement>(null)
   const speakBoxRef = useRef<HTMLInputElement>(null)
+  const questionInputRef = useRef<HTMLTextAreaElement>(null)
   const stillThinkingRef = useRef<number | undefined>(undefined)
   /** Voice questions: "You said … asking the tutor" already covers the thinking stage. */
   const heardRef = useRef(false)
@@ -288,12 +290,37 @@ export function LearningPage() {
     announce(t('tutor.englishTipDone'))
   }
 
-  function newConversation() {
+  const newConversation = useCallback(() => {
     clearStillThinking()
     audio.reset()
     session.reset()
     say({ key: 'tutor.status.newConversation' })
-  }
+  }, [audio, say, session])
+
+  useEffect(() => {
+    return subscribeAppCommands(({ action, target }) => {
+      if (action === 'subject') setSubject(target as SubjectId)
+      else if (action === 'question') void ask(target)
+      else if (action === 'mode') setMode(target as StudyMode)
+      else if (action === 'language') {
+        setLanguage(target as AnswerLanguage)
+        audio.stop()
+      } else if (action === 'playback') {
+        if (target === 'pause') toggleAudio()
+        else if (target === 'resume') {
+          if (audio.state === 'paused') toggleAudio()
+        } else if (target === 'replay') audio.repeat()
+        else if (target === 'stop') {
+          if (!stopAudio() && session.cancel()) {
+            clearStillThinking()
+            say({ key: 'tutor.status.cancelled' })
+          }
+        } else if (target === 'new_conversation') {
+          newConversation()
+        }
+      }
+    })
+  }, [ask, audio, newConversation, say, session, stopAudio, toggleAudio])
 
   useKeyboardShortcuts([
     {
@@ -431,7 +458,27 @@ export function LearningPage() {
         <h2 id="typed-question-title" className="text-2xl font-bold">
           {t('tutor.typedTitle')}
         </h2>
-        <QuestionForm busy={false} onAsk={ask} />
+        <QuestionForm
+          busy={false}
+          onAsk={ask}
+          value={typedQuestion}
+          onValueChange={setTypedQuestion}
+          textareaRef={questionInputRef}
+        />
+      </section>
+
+      <section aria-labelledby="image-question-title" className="mt-8">
+        <h2 id="image-question-title" className="text-2xl font-bold">
+          {t('imageOcr.sectionTitle')}
+        </h2>
+        <ImageQuestion
+          language={language}
+          onAsk={ask}
+          onExtracted={(text) => {
+            setTypedQuestion(text)
+            window.setTimeout(() => questionInputRef.current?.focus(), 0)
+          }}
+        />
       </section>
 
       <section aria-labelledby="conversation-title" className="mt-8">
@@ -447,6 +494,21 @@ export function LearningPage() {
           />
         )}
         <Conversation ref={latestAnswerRef} messages={session.messages} />
+        {(() => {
+          const latestAnswer = session.messages.findLast((m) => m.role === 'assistant')
+          return (
+            latestAnswer && (
+              <BrailleExport
+                source={{
+                  kind: 'text',
+                  text: latestAnswer.content,
+                  language: latestAnswer.lang ?? language,
+                  filenameBase: `myetsi-${subject}-answer`,
+                }}
+              />
+            )
+          )
+        })()}
         <button type="button" onClick={newConversation} className={`${secondaryButton} mt-4`}>
           {t('tutor.newConversation')}
         </button>

@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+
+import { extractIntentFromText, looksLikeQuestion } from './voiceCommands'
+
+describe('extractIntentFromText (conversational long sentences)', () => {
+  it('finds the destination inside a long English sentence', () => {
+    expect(extractIntentFromText('I finished revising, please show my history and scores')).toEqual(
+      { action: 'navigate', target: '/history', score: 1 },
+    )
+    expect(
+      extractIntentFromText('I have a biology exam tomorrow, can you summarize the cell chapter'),
+    ).toMatchObject({ action: 'study_action', target: 'summarize' })
+    expect(extractIntentFromText('I want to revise biology today')).toMatchObject({
+      action: 'subject',
+      target: 'biology',
+    })
+    expect(extractIntentFromText('please get the braille file for this chapter')).toMatchObject({
+      action: 'playback',
+      target: 'braille',
+    })
+  })
+
+  it('finds the destination inside a long Burmese sentence', () => {
+    expect(extractIntentFromText('လေ့လာပြီးပြီဆိုတော့ အခုမှတ်တမ်းနဲ့ ရမှတ်တွေ ပြန်စစ်ချင်တယ်')).toMatchObject({
+      action: 'navigate',
+      target: '/history',
+    })
+    expect(extractIntentFromText('ဆဲလ်တွေအကြောင်း သိချင်လို့ ဇီဝဗေဒဘက်ကို သွားချင်တယ်')).toMatchObject({
+      action: 'subject',
+      target: 'biology',
+    })
+  })
+
+  it('returns null when no destination or action is named', () => {
+    expect(extractIntentFromText('the weather is nice today')).toBeNull()
+    expect(extractIntentFromText('မနေ့က မိုးရွာခဲ့ပါတယ်')).toBeNull()
+    expect(extractIntentFromText('   ')).toBeNull()
+  })
+})
+
+describe('looksLikeQuestion', () => {
+  it('recognizes questions in both languages', () => {
+    expect(looksLikeQuestion('what is photosynthesis')).toBe(true)
+    expect(looksLikeQuestion('ဆဲလ်ဆိုတာဘာလဲ')).toBe(true)
+    expect(looksLikeQuestion('show my history')).toBe(false)
+    expect(looksLikeQuestion('မှတ်တမ်းပြပါ')).toBe(false)
+  })
+})
