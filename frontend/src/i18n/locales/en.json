@@ -416,7 +416,7 @@
   "quiz": {
     "questionOf": "Question {{n}} of {{total}}",
     "choices": "Answer choices",
-    "howToAnswer": "Choose with the keyboard: press A, B, C or D (in Burmese quizzes A = က, B = ခ, C = ဂ, D = ဃ). You can also say the answer, choose a button, or press Alt+Shift+1 to 4.",
+    "howToAnswer": "Tap the big voice button below and say the answer words, or the letter (A, B, C, D). Speaking the answer words works best. Buttons, A–D keys and Alt+Shift+1 to 4 also work.",
     "readAgain": "Read the question again",
     "checking": "Checking your answer…",
     "checkFailed": "Could not check the answer. Please try again.",

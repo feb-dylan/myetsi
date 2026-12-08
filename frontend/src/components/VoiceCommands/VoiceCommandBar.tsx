@@ -29,6 +29,7 @@ import {
 } from '../../services/preferences'
 import {
   dispatchAppCommand,
+  dispatchQuizAnswer,
   extractIntentFromText,
   findRegisteredVoiceCommand,
   looksLikeQuestion,
@@ -142,6 +143,13 @@ export function VoiceCommandBar() {
       let effective = result
       if (!result.recognized || !result.action || !result.target) {
         const transcript = result.transcript
+        // A quiz on screen takes the utterance as its answer first — answer words
+        // (and letters) may sound like commands elsewhere, e.g. an option "History".
+        if (pathname === '/study' && transcript.trim() && dispatchQuizAnswer(transcript)) {
+          conversationRef.current.active = false
+          feedback(t('voiceCommands.executed', { transcript }))
+          return
+        }
         const intent = extractIntentFromText(transcript)
         const onLearn = pathname === '/learn'
         // Explicit study/playback destinations still win on the Learning page; subject or

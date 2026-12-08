@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { extractIntentFromText, looksLikeQuestion, parseSessionChoice } from './voiceCommands'
+import {
+  dispatchQuizAnswer,
+  extractIntentFromText,
+  looksLikeQuestion,
+  parseSessionChoice,
+  subscribeQuizAnswers,
+} from './voiceCommands'
 
 describe('extractIntentFromText (conversational long sentences)', () => {
   it('finds the destination inside a long English sentence', () => {
@@ -72,6 +78,21 @@ describe('parseSessionChoice (စကားဝိုင်း setup)', () => {
     expect(parseSessionChoice('Physics')).toEqual({ subject: 'physics' })
     expect(parseSessionChoice('English please')).toEqual({ language: 'en' })
     expect(parseSessionChoice('the weather is nice today')).toEqual({})
+  })
+})
+
+describe('quiz answers via the big button', () => {
+  it('is consumed only when a runner prevents the default', () => {
+    expect(dispatchQuizAnswer('B')).toBe(false)
+    const seen: string[] = []
+    const unsubscribe = subscribeQuizAnswers((text, event) => {
+      seen.push(text)
+      event.preventDefault()
+    })
+    expect(dispatchQuizAnswer('Thymine')).toBe(true)
+    expect(seen).toEqual(['Thymine'])
+    unsubscribe()
+    expect(dispatchQuizAnswer('B')).toBe(false)
   })
 })
 

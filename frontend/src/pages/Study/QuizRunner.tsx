@@ -6,10 +6,9 @@ import { playEarcon } from '../../accessibility/earcons'
 import { useKeyboardShortcuts } from '../../accessibility/keyboard'
 import { secondaryButton } from '../../components/AudioPlayer/AudioPlayer'
 import { primaryButton } from '../../components/Form/styles'
-import { VoiceControls } from '../../components/VoiceControls/VoiceControls'
-import { transcribeAudio, type AnswerLanguage } from '../../services/api'
+import { type AnswerLanguage } from '../../services/api'
 import { answerQuestion, type AnswerResult, type QuizQuestion } from '../../services/library'
-import { subscribeAppCommands } from '../../services/voiceCommands'
+import { subscribeAppCommands, subscribeQuizAnswers } from '../../services/voiceCommands'
 import { OPTION_LETTERS, SPOKEN } from './spoken'
 
 interface Props {
@@ -151,25 +150,6 @@ export function QuizRunner({
     [question, result, busy, stopVoice, showResult, t],
   )
 
-  const onRecorded = useCallback(
-    async ({ blob }: { blob: Blob }) => {
-      if (!question || result) return
-      setBusy(true)
-      announce(t('quiz.checking'))
-      try {
-        const heard = await transcribeAudio(blob, { language })
-        setBusy(false)
-        await choose({ text: heard.text })
-      } catch {
-        setBusy(false)
-        void playEarcon('error')
-        announce(say.notUnderstood, 'assertive')
-        speak(say.notUnderstood)
-      }
-    },
-    [question, result, language, choose, say, speak, t],
-  )
-
   function next() {
     stopVoice()
     setResult(null)
@@ -181,9 +161,29 @@ export function QuizRunner({
   }
 
   // Voice commands while a quiz is on screen: next / restart / exit / read again.
-  const controlRef = useRef({ next, readQuestion, onRestart, onExit, result, done })
+  const controlRef = useRef({
+    next,
+    readQuestion,
+    onRestart,
+    onExit,
+    choose,
+    busy,
+    result,
+    done,
+    question,
+  })
   useEffect(() => {
-    controlRef.current = { next, readQuestion, onRestart, onExit, result, done }
+    controlRef.current = {
+      next,
+      readQuestion,
+      onRestart,
+      onExit,
+      choose,
+      busy,
+      result,
+      done,
+      question,
+    }
   })
   useEffect(() => {
     return subscribeAppCommands(({ action, target }) => {
@@ -199,6 +199,17 @@ export function QuizRunner({
       } else if (target === 'read_again') {
         if (!control.result) control.readQuestion()
       }
+    })
+  }, [])
+
+  // Answers spoken through the big bottom voice button arrive here as transcripts;
+  // the voice bar offers them only while this runner is awaiting an answer.
+  useEffect(() => {
+    return subscribeQuizAnswers((text, event) => {
+      const control = controlRef.current
+      if (control.done || control.result || control.busy || !control.question) return
+      event.preventDefault()
+      void control.choose({ text })
     })
   }, [])
 
@@ -296,7 +307,6 @@ export function QuizRunner({
       {!result && (
         <div className="mt-6">
           <p className="text-base">{t('quiz.howToAnswer')}</p>
-          <VoiceControls onRecorded={(r) => void onRecorded(r)} onRecordStart={stopVoice} />
           <button type="button" onClick={readQuestion} className={`${secondaryButton} mt-3`}>
             {t('quiz.readAgain')}
           </button>

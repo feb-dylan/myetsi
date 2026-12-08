@@ -104,6 +104,29 @@ export function subscribeVoicePrompts(handler: (detail: VoicePromptDetail) => vo
   return () => window.removeEventListener(VOICE_PROMPT_EVENT, listener)
 }
 
+const QUIZ_ANSWER_EVENT = 'myetsi:quiz-answer'
+
+/**
+ * Offer unmatched spoken text to a mounted quiz runner as its answer.
+ * Returns true when a runner was awaiting an answer and consumed it
+ * (it calls preventDefault on the cancelable event).
+ */
+export function dispatchQuizAnswer(text: string): boolean {
+  const event = new CustomEvent<string>(QUIZ_ANSWER_EVENT, { detail: text, cancelable: true })
+  return !window.dispatchEvent(event)
+}
+
+export function subscribeQuizAnswers(
+  handler: (text: string, event: CustomEvent<string>) => void,
+): () => void {
+  const listener = (event: Event) => {
+    const custom = event as CustomEvent<string>
+    if (custom.detail) handler(custom.detail, custom)
+  }
+  window.addEventListener(QUIZ_ANSWER_EVENT, listener)
+  return () => window.removeEventListener(QUIZ_ANSWER_EVENT, listener)
+}
+
 // --- Long-text intent extraction (conversational mode) --------------------------------------
 // In conversation mode the student speaks a full sentence ("I finished revising, show me my
 // history"), so destinations/actions are detected by keyword presence rather than the strict

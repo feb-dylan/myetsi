@@ -88,6 +88,15 @@ def _understand_burmese(text: str, options: list[str]) -> int | None:
         for index, words in _MY_CHOICES:
             if candidate in words:
                 return index
+    # A bare letter often comes back with a vowel tacked on ("ကာ" for က): accept a
+    # clearly-best fuzzy match against the bare letters only.
+    if len(_burmese_tokens(core)) == 1:
+        letters = ["က", "ခ", "ဂ", "ဃ"]
+        scores = [SequenceMatcher(None, core, letter).ratio() for letter in letters]
+        best = max(range(4), key=lambda i: scores[i])
+        others = [s for i, s in enumerate(scores) if i != best]
+        if scores[best] >= 0.6 and scores[best] - max(others, default=0.0) >= 0.3:
+            return best
     return _option_match(text, options, _burmese_tokens)
 
 

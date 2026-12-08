@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import type { Book } from '../../services/library'
 import { SPEAK_STORAGE_KEY } from '../../services/preferences'
 import { expectNoAxeViolations } from '../../test/axe'
 import { error, installFakeServer, ME_GUEST, ME_SIGNED_IN, STUDENT } from '../../test/fakeServer'
+import { dispatchQuizAnswer } from '../../services/voiceCommands'
 import { installMediaMocks } from '../../test/mediaMocks'
 
 vi.mock('../../accessibility/earcons', () => ({ playEarcon: vi.fn(() => Promise.resolve()) }))
@@ -109,6 +110,37 @@ describe('Study page', () => {
     await waitFor(() => expect(heading).toHaveFocus())
     expect(screen.getByText('DNA is a double helix.')).toHaveAttribute('lang', 'en')
     expect(screen.getByText(/စာမျက်နှာ 22–24/)).toBeInTheDocument()
+  })
+
+  it('answers by voice through the big button transcript (answer words, no quiz recorder)', async () => {
+    const user = userEvent.setup()
+    const server = studyServer({
+      'POST /api/library/quiz/q1/answer': {
+        status: 200,
+        body: {
+          understood: true,
+          chosen_index: 1,
+          correct: true,
+          correct_index: 1,
+          correct_option: 'Thymine',
+          explanation: 'Adenine pairs with thymine by two hydrogen bonds.',
+          page: 23,
+          last_page: 23,
+        },
+      },
+    })
+    renderAt('/study')
+    await user.click(await screen.findByRole('button', { name: 'စာမေးပွဲ ဖြေရန်' }))
+    await screen.findByRole('heading', { name: 'မေးခွန်း 1 / 1' })
+    // The quiz has no recorder of its own; the big bottom button feeds answers here.
+    expect(screen.queryByRole('button', { name: 'အသံဖမ်းရန်' })).not.toBeInTheDocument()
+    act(() => {
+      dispatchQuizAnswer('Thymine')
+    })
+    expect(await screen.findByTestId('quiz-feedback')).toBeInTheDocument()
+    expect(server.callsTo('POST /api/library/quiz/q1/answer')[0].body).toEqual({
+      text: 'Thymine',
+    })
   })
 
   it('reads the summary aloud in the English voice when spoken reading is on', async () => {

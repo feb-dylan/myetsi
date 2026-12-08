@@ -157,6 +157,9 @@ def test_understand_english_answers(said, expected):
         ("နံပါတ်လေး", 3),
         ("ဒုတိယ", 1),
         ("ဂွာနင်း", 2),
+        ("ကာ", 0),
+        ("ခါ", 1),
+        ("မာ", None),
         ("ဘာမှန်းမသိဘူး", None),
     ],
 )

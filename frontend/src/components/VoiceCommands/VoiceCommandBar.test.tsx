@@ -8,7 +8,11 @@ import i18n from '../../i18n'
 import { expectNoAxeViolations } from '../../test/axe'
 import { installFakeServer } from '../../test/fakeServer'
 import { FakeMediaRecorder, installMediaMocks } from '../../test/mediaMocks'
-import { subscribeAppCommands, type AppCommandEvent } from '../../services/voiceCommands'
+import {
+  subscribeAppCommands,
+  subscribeQuizAnswers,
+  type AppCommandEvent,
+} from '../../services/voiceCommands'
 import { VoiceCommandBar } from './VoiceCommandBar'
 
 vi.mock('../../accessibility/earcons', () => ({ playEarcon: vi.fn(() => Promise.resolve()) }))
@@ -266,6 +270,33 @@ describe('VoiceCommandBar', () => {
         t('voiceCommands.notSignedIn'),
       ),
     )
+  })
+
+  it('offers unmatched speech to a mounted quiz runner before intent matching', async () => {
+    const user = userEvent.setup()
+    const seen: string[] = []
+    const unsubscribe = subscribeQuizAnswers((text, event) => {
+      seen.push(text)
+      event.preventDefault()
+    })
+    installFakeServer({
+      'POST /api/voice/command/match': (body) => ({
+        status: 200,
+        body: {
+          recognized: false,
+          transcript: (body as { text: string }).text,
+          confidence: 0,
+          language: 'en',
+        },
+      }),
+    })
+    renderCommandBar('/study')
+    await user.click(screen.getByRole('button', { name: t('voiceCommands.showHelp') }))
+    await user.type(screen.getByLabelText(t('voiceCommands.typeLabel')), 'Thymine')
+    await user.click(screen.getByRole('button', { name: t('voiceCommands.runText') }))
+
+    await waitFor(() => expect(seen).toEqual(['Thymine']))
+    unsubscribe()
   })
 
   it('goes to the destination named in a long sentence', async () => {
