@@ -274,6 +274,33 @@ describe('VoiceCommandBar', () => {
     unsubscribe()
   })
 
+  it('says it cannot log out when signed out', async () => {
+    const user = userEvent.setup()
+    installFakeServer({
+      'POST /api/voice/command/match': {
+        status: 200,
+        body: {
+          recognized: true,
+          transcript: 'log out',
+          action: 'playback',
+          target: 'logout',
+          confidence: 1,
+          language: 'en',
+        },
+      },
+    })
+    renderCommandBar('/')
+    await user.click(screen.getByRole('button', { name: t('voiceCommands.showHelp') }))
+    await user.type(screen.getByLabelText(t('voiceCommands.typeLabel')), 'log out')
+    await user.click(screen.getByRole('button', { name: t('voiceCommands.runText') }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('voice-command-feedback')).toHaveTextContent(
+        t('voiceCommands.notSignedIn'),
+      ),
+    )
+  })
+
   it('goes to the destination named in a long sentence', async () => {
     const user = userEvent.setup()
     installFakeServer({
@@ -298,10 +325,22 @@ describe('VoiceCommandBar', () => {
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/history'))
   })
 
+  it('keeps the microphone off by default (the wake word is opt-in)', async () => {
+    installFakeWakeRecognition()
+    renderCommandBar('/')
+    expect(FakeWakeRecognition.instances).toHaveLength(0)
+    const toggle = screen.getByRole('button', { name: t('voiceCommands.wakeOff') })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(toggle).not.toBeDisabled()
+    await expectNoAxeViolations()
+    removeFakeWakeRecognition()
+  })
+
   it('greets the student after the wake word, then listens', async () => {
     installMediaMocks()
     const server = installFakeServer({})
     installFakeWakeRecognition()
+    window.localStorage.setItem('myetsi.wakeWord', 'true')
     renderCommandBar('/')
     const recognition = FakeWakeRecognition.instances.at(-1)
     expect(recognition).toBeDefined()
@@ -340,6 +379,7 @@ describe('VoiceCommandBar', () => {
       },
     })
     installFakeWakeRecognition()
+    window.localStorage.setItem('myetsi.wakeWord', 'true')
     renderCommandBar('/')
     act(() => FakeWakeRecognition.instances.at(-1)?.hear('myet si'))
 

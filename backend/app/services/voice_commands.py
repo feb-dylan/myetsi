@@ -188,6 +188,18 @@ _COMMANDS: tuple[_CommandPattern, ...] = (
         ("အကူအညီ", "ဘာတွေပြောလို့ရလဲ", "လမ်းညွှန်"),
         ("help", "commands", "voice commands"),
     ),
+    _CommandPattern(
+        "playback",
+        "logout",
+        ("အကောင့်မှ ထွက်ရန်", "အကောင့်ထွက်"),
+        ("log out", "sign out", "leave account"),
+    ),
+    _CommandPattern(
+        "playback",
+        "photo_page",
+        ("ဓာတ်ပုံ", "စာမျက်နှာပုံ"),
+        ("photo", "camera", "take a photo"),
+    ),
     # Navigation
     _CommandPattern(
         "navigate",

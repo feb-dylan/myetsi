@@ -1,4 +1,4 @@
-import { request, type AnswerLanguage } from './api'
+import { request, type AnswerLanguage, type SubjectId } from './api'
 
 export type CommandAction =
   | 'navigate'
@@ -82,6 +82,28 @@ export function subscribeAppCommands(handler: (event: AppCommandEvent) => void):
   return () => window.removeEventListener(APP_COMMAND_EVENT, listener)
 }
 
+const VOICE_PROMPT_EVENT = 'myetsi:voice-prompt'
+
+export interface VoicePromptDetail {
+  message: string
+  /** Keep listening after speaking (default true); false = speak only. */
+  listenAfter?: boolean
+}
+
+/** Ask the global voice controller to speak a message (and optionally listen after). */
+export function dispatchVoicePrompt(detail: VoicePromptDetail): void {
+  window.dispatchEvent(new CustomEvent<VoicePromptDetail>(VOICE_PROMPT_EVENT, { detail }))
+}
+
+export function subscribeVoicePrompts(handler: (detail: VoicePromptDetail) => void): () => void {
+  const listener = (event: Event) => {
+    const custom = event as CustomEvent<VoicePromptDetail>
+    if (custom.detail) handler(custom.detail)
+  }
+  window.addEventListener(VOICE_PROMPT_EVENT, listener)
+  return () => window.removeEventListener(VOICE_PROMPT_EVENT, listener)
+}
+
 // --- Long-text intent extraction (conversational mode) --------------------------------------
 // In conversation mode the student speaks a full sentence ("I finished revising, show me my
 // history"), so destinations/actions are detected by keyword presence rather than the strict
@@ -101,6 +123,16 @@ const INTENT_PATTERNS: Array<{ action: CommandAction; target: string; keywords: 
   },
   { action: 'study_action', target: 'quiz', keywords: ['quiz', 'စာမေးပွဲ', 'မေးခွန်းဖြေ'] },
   { action: 'playback', target: 'braille', keywords: ['braille', 'မျက်မမြင်', 'ဘရေ', 'ဘရိုင်း'] },
+  {
+    action: 'playback',
+    target: 'logout',
+    keywords: ['log out', 'sign out', 'leave account', 'အကောင့်ထွက်', 'ထွက်ရန်'],
+  },
+  {
+    action: 'playback',
+    target: 'photo_page',
+    keywords: ['photo', 'camera', 'ဓာတ်ပုံ', 'စာမျက်နှာပုံ'],
+  },
   { action: 'subject', target: 'biology', keywords: ['biology', 'ဇီဝဗေဒ', 'ဇီဝ'] },
   { action: 'subject', target: 'physics', keywords: ['physics', 'ရူပဗေဒ', 'ရူပ'] },
   { action: 'subject', target: 'chemistry', keywords: ['chemistry', 'ဓာတုဗေဒ', 'ဓာတု'] },
@@ -126,17 +158,75 @@ const INTENT_PATTERNS: Array<{ action: CommandAction; target: string; keywords: 
   },
 ]
 
+/**
+ * Keyword match with letter boundaries for Latin words, so "photo" does not fire
+ * inside "photosynthesis". Burmese keywords match as substrings.
+ */
+function keywordMatches(normalized: string, keyword: string): boolean {
+  if ([...keyword].every((ch) => ch.charCodeAt(0) <= 127)) {
+    return new RegExp(`(?<![a-z])${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`).test(
+      normalized,
+    )
+  }
+  return normalized.includes(keyword)
+}
+
 export function extractIntentFromText(text: string): ExtractedIntent | null {
   const normalized = text.trim().toLowerCase()
   if (!normalized) return null
   let best: ExtractedIntent | null = null
   for (const pattern of INTENT_PATTERNS) {
-    const hits = pattern.keywords.filter((keyword) => normalized.includes(keyword)).length
+    const hits = pattern.keywords.filter((keyword) => keywordMatches(normalized, keyword)).length
     if (hits > 0 && (!best || hits > best.score)) {
       best = { action: pattern.action, target: pattern.target, score: hits }
     }
   }
   return best
+}
+
+export interface SessionChoice {
+  subject?: SubjectId
+  /** General knowledge (free mode) chosen instead of a textbook subject. */
+  free?: boolean
+  book?: boolean
+  language?: AnswerLanguage
+}
+
+const SESSION_FREE_KEYWORDS = [
+  'general knowledge',
+  'knowledge',
+  'free mode',
+  'ask anything',
+  'အထွေထွေ',
+  'ဗဟုသုတ',
+]
+const SESSION_BOOK_KEYWORDS = ['book mode', 'textbook', 'from the textbook', 'ဖတ်စာအုပ်', 'စာအုပ်ထဲက']
+const SESSION_ENGLISH_KEYWORDS = ['english', 'အင်္ဂလိပ်လို', 'အင်္ဂလိပ်ဘာသာ']
+const SESSION_BURMESE_KEYWORDS = ['burmese', 'myanmar language', 'မြန်မာလို', 'မြန်မာဘာသာ']
+
+/**
+ * Pull the study-session choices (subject / general knowledge, book or free mode,
+ * language) out of one long spoken sentence. Any slot may be missing; the caller
+ * asks only for the missing ones.
+ */
+export function parseSessionChoice(text: string): SessionChoice {
+  const normalized = text.trim().toLowerCase()
+  const choice: SessionChoice = {}
+  if (!normalized) return choice
+  for (const pattern of INTENT_PATTERNS) {
+    if (pattern.action !== 'subject') continue
+    if (pattern.keywords.some((keyword) => normalized.includes(keyword))) {
+      choice.subject = pattern.target as SubjectId
+      break
+    }
+  }
+  if (SESSION_FREE_KEYWORDS.some((keyword) => normalized.includes(keyword))) choice.free = true
+  if (SESSION_BOOK_KEYWORDS.some((keyword) => normalized.includes(keyword))) choice.book = true
+  const english = SESSION_ENGLISH_KEYWORDS.some((keyword) => normalized.includes(keyword))
+  const burmese = SESSION_BURMESE_KEYWORDS.some((keyword) => normalized.includes(keyword))
+  if (english && !burmese) choice.language = 'en'
+  else if (burmese && !english) choice.language = 'my'
+  return choice
 }
 
 /** Does this look like a question for the tutor rather than a command? */

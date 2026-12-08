@@ -17,6 +17,8 @@ export const OPTION_LETTERS: Record<AnswerLanguage, readonly string[]> = {
 }
 
 export interface Phrases {
+  summaryIntro: (title: string) => string
+  quizIntro: string
   pages: (first: number | null, last: number | null) => string
   question: (n: number, total: number) => string
   option: (letter: string, text: string) => string
@@ -29,6 +31,9 @@ export interface Phrases {
 
 export const SPOKEN: Record<AnswerLanguage, Phrases> = {
   en: {
+    summaryIntro: (title) => `Here is the summary of ${title}.`,
+    quizIntro:
+      'Quiz time. Listen to each question, then answer by voice, a letter key, or a button.',
     pages: (first, last) =>
       first === null
         ? ''
@@ -47,6 +52,8 @@ export const SPOKEN: Record<AnswerLanguage, Phrases> = {
     done: (score, total) => `Quiz finished. You got ${score} out of ${total} right.`,
   },
   my: {
+    summaryIntro: (title) => `${title}၏ အနှစ်ချုပ်ကို နားထောင်ပါ။`,
+    quizIntro: 'စာမေးပွဲ စပါပြီ။ မေးခွန်းတိုင်းကို အသံ၊ စာလုံးခလုတ် သို့မဟုတ် ခလုတ်ဖြင့် ဖြေနိုင်ပါသည်။',
     pages: (first, last) =>
       first === null
         ? ''

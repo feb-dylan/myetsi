@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { extractIntentFromText, looksLikeQuestion } from './voiceCommands'
+import { extractIntentFromText, looksLikeQuestion, parseSessionChoice } from './voiceCommands'
 
 describe('extractIntentFromText (conversational long sentences)', () => {
   it('finds the destination inside a long English sentence', () => {
@@ -31,10 +31,47 @@ describe('extractIntentFromText (conversational long sentences)', () => {
     })
   })
 
+  it('finds log out and photo intents', () => {
+    expect(extractIntentFromText('please log out now')).toMatchObject({
+      action: 'playback',
+      target: 'logout',
+    })
+    expect(extractIntentFromText('I want to take a photo of the page')).toMatchObject({
+      action: 'playback',
+      target: 'photo_page',
+    })
+  })
+
   it('returns null when no destination or action is named', () => {
     expect(extractIntentFromText('the weather is nice today')).toBeNull()
     expect(extractIntentFromText('မနေ့က မိုးရွာခဲ့ပါတယ်')).toBeNull()
     expect(extractIntentFromText('   ')).toBeNull()
+  })
+})
+
+describe('parseSessionChoice (စကားဝိုင်း setup)', () => {
+  it('reads subject and language from one long sentence', () => {
+    expect(parseSessionChoice('I want to learn Physics in English')).toEqual({
+      subject: 'physics',
+      language: 'en',
+    })
+    expect(parseSessionChoice('ဇီဝဗေဒကို မြန်မာလို လေ့လာချင်တယ်')).toEqual({
+      subject: 'biology',
+      language: 'my',
+    })
+  })
+
+  it('reads general knowledge as free mode', () => {
+    expect(parseSessionChoice('general knowledge in Burmese please')).toEqual({
+      free: true,
+      language: 'my',
+    })
+  })
+
+  it('leaves missing slots undefined', () => {
+    expect(parseSessionChoice('Physics')).toEqual({ subject: 'physics' })
+    expect(parseSessionChoice('English please')).toEqual({ language: 'en' })
+    expect(parseSessionChoice('the weather is nice today')).toEqual({})
   })
 })
 

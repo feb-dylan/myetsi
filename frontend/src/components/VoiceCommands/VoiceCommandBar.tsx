@@ -35,6 +35,7 @@ import {
   matchVoiceCommandText,
   runRegisteredVoiceCommand,
   sendVoiceCommandAudio,
+  subscribeVoicePrompts,
   type CommandAction,
   type VoiceCommandResult,
 } from '../../services/voiceCommands'
@@ -82,8 +83,10 @@ export function VoiceCommandBar() {
   const [lastFeedback, setLastFeedback] = useState<string | null>(null)
   const [textCommand, setTextCommand] = useState('')
   const [wakeSupported] = useState(() => wakeWordSupported())
+  // The wake word is opt-in: by default the microphone opens only when the student
+  // taps the Voice command button (or Alt+Shift+V), never continuously.
   const [wakeEnabled, setWakeEnabled] = useState(
-    () => wakeWordSupported() && readStorage(WAKE_STORAGE_KEY) !== 'false',
+    () => wakeWordSupported() && readStorage(WAKE_STORAGE_KEY) === 'true',
   )
   const buttonRef = useRef<HTMLButtonElement>(null)
   const busyRef = useRef(false)
@@ -280,6 +283,31 @@ export function VoiceCommandBar() {
         return
       }
 
+      if (action === 'playback' && target === 'logout') {
+        if (auth?.status === 'signedIn') {
+          void auth.signOut()
+          const msg = t('voiceCommands.executed', { transcript: result.transcript })
+          feedback(msg)
+          speakFeedback(msg)
+        } else {
+          feedback(t('voiceCommands.notSignedIn'), true)
+        }
+        return
+      }
+
+      if (action === 'playback' && target === 'photo_page') {
+        const msg = t('voiceCommands.executed', { transcript: result.transcript })
+        feedback(msg)
+        speakFeedback(msg)
+        if (pathname === '/learn') {
+          dispatchAppCommand({ action, target })
+        } else {
+          void navigate('/learn')
+          window.setTimeout(() => dispatchAppCommand({ action, target }), 800)
+        }
+        return
+      }
+
       if (action === 'navigate') {
         const msg = t('voiceCommands.navigating', { transcript: result.transcript })
         setLastFeedback(msg)
@@ -370,7 +398,7 @@ export function VoiceCommandBar() {
         dispatchAppCommand({ action, target })
       }
     },
-    [clearPending, feedback, navigate, pathname, speakFeedback, speakThenListen, t],
+    [auth, clearPending, feedback, navigate, pathname, speakFeedback, speakThenListen, t],
   )
 
   // --- Recording (the single app-wide recorder) ---------------------------------------
@@ -420,9 +448,13 @@ export function VoiceCommandBar() {
     if (current.status === 'recording') {
       current.stop()
     } else if (current.status === 'idle' || current.status === 'recorded') {
+      // Barge-in: tapping the mic while the assistant is speaking cuts the speech
+      // off and starts listening immediately, instead of waiting for it to finish.
+      voice.cancel()
+      audio.stop()
       void current.start()
     }
-  }, [])
+  }, [audio, voice])
 
   // --- Wake word ------------------------------------------------------------------------
 
@@ -454,6 +486,19 @@ export function VoiceCommandBar() {
   ])
 
   useEffect(() => clearPending, [clearPending])
+
+  // Pages can ask the assistant to speak a prompt and (optionally) listen after it —
+  // the Learning page's introduction, missing-choice questions and post-answer menu.
+  useEffect(() => {
+    return subscribeVoicePrompts(({ message, listenAfter }) => {
+      feedback(message)
+      if (listenAfter === false) {
+        speakFeedback(message)
+      } else {
+        void speakThenListen(message)
+      }
+    })
+  }, [feedback, speakFeedback, speakThenListen])
 
   function toggleWake() {
     const next = !wakeEnabled

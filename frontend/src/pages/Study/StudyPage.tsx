@@ -173,12 +173,15 @@ export function StudyPage() {
   function readSummaryParts(data: SummaryResponse, fromPart: number) {
     if (!speakOn) return
     const say = SPOKEN[data.language]
-    const segments = data.parts
-      .slice(fromPart)
-      .flatMap((p) => [
-        ...(p.first_page !== null ? [say.pages(p.first_page, p.last_page)] : []),
-        ...p.segments,
-      ])
+    const segments = [
+      ...(fromPart === 0 ? [say.summaryIntro(data.title)] : []),
+      ...data.parts
+        .slice(fromPart)
+        .flatMap((p) => [
+          ...(p.first_page !== null ? [say.pages(p.first_page, p.last_page)] : []),
+          ...p.segments,
+        ]),
+    ]
     void voice.read(segments, data.language)
   }
 

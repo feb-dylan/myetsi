@@ -10,6 +10,11 @@
   min-width: 3rem;
 }
 
+/* Home hero band. Deep blues keep white text at AAA contrast. */
+@utility app-hero {
+  background-image: linear-gradient(135deg, #172554 0%, #1e3a8a 45%, #3730a3 100%);
+}
+
 @layer base {
   html {
     /* Slightly larger base size for low-vision readers; respects browser zoom. */

@@ -48,13 +48,28 @@
     }
   },
   "home": {
+    "badge": "Grade 12 • Burmese and English",
     "intro": "MyETSI is an educational website for blind and visually impaired students: ask a question by voice and listen to the answer.",
+    "menuTitle": "What you can do",
+    "voiceHint": "Hands-free: say “Hey MyETSI”, then tell me where you want to go — learn, study, history, settings or braille. The Voice command button at the bottom of every page does the same.",
     "howTitle": "How it works",
     "steps": {
-      "step1": "Press the Record button.",
-      "step2": "Say your question in Burmese.",
-      "step3": "When you finish, stay quiet for a moment. Recording stops and is sent automatically. (You can also press Stop.)",
+      "step1": "Say “Hey MyETSI” or press the Voice command button.",
+      "step2": "Say your question — or where you want to go.",
+      "step3": "When you finish speaking, stay quiet for a moment. Recording stops and is sent automatically.",
       "step4": "Listen to the answer. You can play it again if you want."
+    },
+    "cards": {
+      "learnTitle": "Learn by voice",
+      "learnText": "Ask the AI tutor a question and listen to the answer.",
+      "studyTitle": "Summaries and quiz",
+      "studyText": "Read chapter summaries or test yourself with a quiz.",
+      "historyTitle": "My history",
+      "historyText": "See your saved questions, answers and quiz scores.",
+      "settingsTitle": "Settings",
+      "settingsText": "Language, voice and your account.",
+      "signInTitle": "Create a free account",
+      "signInText": "Save your conversations and study progress."
     },
     "start": "Start learning"
   },
@@ -539,8 +554,21 @@
     "confirmCancelled": "Cancelled.",
     "confirmed": "Confirmed: {{text}}.",
     "questionSent": "Asking the tutor: {{text}}",
-    "greeting": "Hey {{name}}! What can I help you with? You can say: ask a question, summary, quiz, history, settings, library, or braille. Tell me what you need.",
+    "greeting": "Hey {{name}}! What can I help with — learn, study, history, settings, or braille?",
     "guestName": "friend",
-    "clarifyPrompt": "Sorry, where would you like to go? You can say: history, study, settings, library, summary, quiz, braille, or ask a question."
+    "clarifyPrompt": "Where would you like to go — history, study, settings, braille, or ask a question?",
+    "notSignedIn": "You are not signed in."
+  },
+  "learnSession": {
+    "intro": "Hey {{name}}! I'm your AI assistant. Six subjects plus general knowledge — which one, and Burmese or English? Tell me in one sentence, or tap the mic.",
+    "askBoth": "Which subject would you like — Myanmar, English, Mathematics, Physics, Chemistry, Biology, or general knowledge? And which language — Burmese or English?",
+    "askSubject": "Which subject would you like — Myanmar, English, Mathematics, Physics, Chemistry, Biology, or general knowledge?",
+    "askLanguage": "Great, we'll learn {{subject}}. Which language — Burmese or English?",
+    "ready": "Great! We'll study {{subject}} in {{language}}. What would you like to ask?",
+    "postAnswer": "That's the answer. Next: a new question, Braille, photo, a new conversation, or another page?",
+    "photoGuide": "Point the camera at the textbook page and choose the photo — a helper can hold the camera. Then say Explain to ask about it, or Copy to put the text in the question box.",
+    "generalKnowledge": "general knowledge",
+    "langMy": "Burmese",
+    "langEn": "English"
   }
 }

@@ -79,12 +79,13 @@ export function QuizRunner({
   const readQuestion = useCallback(() => {
     if (!question) return
     const parts = [
+      ...(index === 0 && initialIndex === 0 ? [say.quizIntro] : []),
       say.question(index + 1, questions.length),
       question.question,
       ...question.options.map((o, i) => say.option(letters[i], o)),
     ]
     speak(parts.join(' '))
-  }, [question, index, questions.length, say, letters, speak])
+  }, [question, index, initialIndex, questions.length, say, letters, speak])
 
   // Latest values for the effects below, which must run only when the question changes.
   const latest = useRef({ readQuestion, speak, finalText: '' })

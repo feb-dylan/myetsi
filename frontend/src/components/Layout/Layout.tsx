@@ -74,9 +74,11 @@ export function Layout() {
         {t('a11y.skipToContent')}
       </a>
 
-      <header className="border-b-2 border-gray-200">
+      <header className="border-b-2 border-blue-100 bg-white">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-6 py-3">
-          <span className="text-xl font-bold">{t('app.name')}</span>
+          <span className="text-2xl font-extrabold tracking-tight text-blue-900">
+            {t('app.name')}
+          </span>
           <nav aria-label={t('nav.label')}>
             <ul className="flex flex-wrap gap-2">
               {[...NAV_ITEMS, ...accountItems].map(({ to, key }) => (
@@ -108,7 +110,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t-2 border-gray-200">
+      <footer className="border-t-2 border-blue-100 bg-white">
         <VoiceCommandBar />
       </footer>
 

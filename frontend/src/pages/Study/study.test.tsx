@@ -118,10 +118,14 @@ describe('Study page', () => {
     const server = studyServer()
     renderAt('/study')
     await user.click(await screen.findByRole('button', { name: 'အနှစ်ချုပ် နားထောင်ရန်' }))
-    await waitFor(() => expect(server.callsTo('POST /api/speech/synthesize').length).toBe(2))
+    await waitFor(() => expect(server.callsTo('POST /api/speech/synthesize').length).toBe(3))
     const bodies = server.callsTo('POST /api/speech/synthesize').map((c) => c.body)
-    expect(bodies[0]).toEqual({ text: 'Pages 22 to 24.', language: 'en' })
-    expect(bodies[1]).toEqual({ text: 'DNA is a double helix.', language: 'en' })
+    expect(bodies[0]).toEqual({
+      text: 'Here is the summary of Biology (English).',
+      language: 'en',
+    })
+    expect(bodies[1]).toEqual({ text: 'Pages 22 to 24.', language: 'en' })
+    expect(bodies[2]).toEqual({ text: 'DNA is a double helix.', language: 'en' })
   })
 
   it('quiz: a wrong answer shows the right one, why, and the page; then the score', async () => {
