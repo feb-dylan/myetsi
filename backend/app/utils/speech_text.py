@@ -5,8 +5,12 @@ else is silently dropped by its text frontend. So, before synthesis:
 - English terms in brackets, e.g. "(Photosynthesis)", are removed: the Burmese word before
   them is what the student hears. The on-screen answer keeps them.
 - Short Latin tokens (x, pH, DNA) are spelled with Burmese letter names.
-- Longer English words cannot be pronounced and are removed (a known limitation; the
-  tutor prompt asks for Burmese-script terms so this is rare).
+- Longer English words are transliterated into Burmese script (common loanwords use a
+  dictionary; the rest use phonetic rules) so the voice can say them approximately
+  instead of dropping them. Needs native-speaker review.
+- Numbers (ASCII or Myanmar digits) are read as Burmese number words: the digit glyphs
+  themselves are missed by the model inside Burmese sentences ("၅ ခုအနက် ၁ ခု" was
+  spoken without the numbers).
 - Maths symbols are read as Burmese words.
 
 Segments are short (about one sentence) so the first one can be synthesized and played
@@ -62,6 +66,254 @@ SYMBOL_WORDS = {
     "<": "ငယ်သည်",
 }
 
+# --- Numbers as Burmese words (digits are missed by the model mid-sentence) -----------------
+_DIGIT_WORDS = {
+    0: "သုည",
+    1: "တစ်",
+    2: "နှစ်",
+    3: "သုံး",
+    4: "လေး",
+    5: "ငါး",
+    6: "ခြောက်",
+    7: "ခုနစ်",
+    8: "ရှစ်",
+    9: "ကိုး",
+}
+# (place value, word, sandhi word used when a remainder follows)
+_PLACES = [
+    (100_000, "သိန်း", "သိန်း"),
+    (10_000, "သောင်း", "သောင်း"),
+    (1_000, "ထောင်", "ထောင့်"),
+    (100, "ရာ", "ရာ့"),
+    (10, "ဆယ်", "ဆယ့်"),
+]
+_MY_DIGIT_TO_ASCII = str.maketrans("၀၁၂၃၄၅၆၇၈၉", "0123456789")
+_NUMBER_TOKEN = re.compile(
+    r"(?<![0-9A-Za-z.])(-)?([0-9၀-၉]{1,3}(?:,[0-9၀-၉]{3})+(?:\.[0-9၀-၉]+)?|[0-9၀-၉]+(?:\.[0-9၀-၉]+)?)"
+)
+_DIGIT_SLASH = re.compile(r"([0-9၀-၉])\s*/\s*([0-9၀-၉])")
+
+
+def burmese_number_words(value: int) -> str:
+    """Spoken Burmese for a non-negative integer. Needs native-speaker review."""
+    if value == 0:
+        return _DIGIT_WORDS[0]
+    if value < 10:
+        return _DIGIT_WORDS[value]
+    for place, name, marked in _PLACES:
+        count, rest = divmod(value, place)
+        if count:
+            prefix = burmese_number_words(count) if count > 1 else ""
+            word = marked if rest else name
+            return f"{prefix}{word}{burmese_number_words(rest) if rest else ''}"
+    return _DIGIT_WORDS[value]  # pragma: no cover - unreachable (value < 10 handled above)
+
+
+def _number_replacement(match: re.Match[str]) -> str:
+    minus, token = match.groups()
+    token = token.translate(_MY_DIGIT_TO_ASCII).replace(",", "")
+    if "." in token:
+        whole, fraction = token.split(".", 1)
+        spoken = (
+            burmese_number_words(int(whole))
+            + " ဒဿမ "
+            + " ".join(_DIGIT_WORDS[int(d)] for d in fraction)
+        )
+    else:
+        spoken = burmese_number_words(int(token))
+    return f"အနုတ် {spoken}" if minus else spoken
+
+
+# --- English words transliterated into Burmese script ---------------------------------------
+# Common loanwords as Burmese textbooks spell them; anything else goes through the
+# phonetic rules in transliterate_english(). Needs native-speaker review.
+ENGLISH_LOANWORDS = {
+    "photosynthesis": "ဖိုတိုဆင်းသီးစစ်",
+    "oxygen": "အောက်စီဂျင်",
+    "carbon": "ကာဘွန်",
+    "dioxide": "ဒိုင်အောက်ဆိုဒ်",
+    "hydrogen": "ဟိုက်ဒရိုဂျင်",
+    "nitrogen": "နိုက်ထရိုဂျင်",
+    "glucose": "ဂလူးကို့စ်",
+    "protein": "ပရိုတင်း",
+    "vitamin": "ဗီတာမင်",
+    "hormone": "ဟော်မုန်း",
+    "enzyme": "အင်ဇိုင်း",
+    "gene": "ဂျင်း",
+    "chromosome": "ခရိုမိုဇုန်း",
+    "atom": "အက်တမ်",
+    "molecule": "မော်လီကျူး",
+    "cell": "ဆဲလ်",
+    "nucleus": "နူကလိယတ်",
+    "cytoplasm": "ဆိုင်တိုပလပ်ဇမ်",
+    "bacteria": "ဘက်တီးရီးယား",
+    "virus": "ဗိုင်းရပ်စ်",
+    "calcium": "ကယ်လ်စီယမ်",
+    "potassium": "ပိုတက်စီယမ်",
+    "sodium": "ဆိုဒီယမ်",
+    "sulfur": "ဆာလ်ဖာ",
+    "sulphur": "ဆာလ်ဖာ",
+    "chlorine": "ကလိုရင်း",
+    "ozone": "အိုဇုန်း",
+    "plastic": "ပလတ်စတစ်",
+    "rubber": "ရာဘာ",
+    "acid": "အက်ဆစ်",
+    "ammonia": "အမွန်နီးယား",
+    "methane": "မီသိန်း",
+    "ethanol": "အီသနော",
+    "computer": "ကွန်ပျူတာ",
+    "internet": "အင်တာနက်",
+    "mobile": "မိုဘိုင်း",
+    "camera": "ကင်မရာ",
+    "battery": "ဘက်ထရီ",
+    "vaccine": "ဗက်ဆင်း",
+    "metal": "မီတယ်",
+    "alloy": "အယ်လွိုင်း",
+}
+
+_CONSONANTS = {
+    "b": "ဘ",
+    "d": "ဒ",
+    "f": "ဖ",
+    "g": "ဂ",
+    "h": "ဟ",
+    "j": "ဂျ",
+    "k": "က",
+    "l": "လ",
+    "m": "မ",
+    "n": "န",
+    "p": "ပ",
+    "q": "က",
+    "r": "ရ",
+    "s": "စ",
+    "t": "တ",
+    "v": "ဗ",
+    "w": "ဝ",
+    "y": "ယ",
+    "z": "ဇ",
+}
+_CODAS = {
+    "b": "ဘ်",
+    "d": "တ်",
+    "f": "ဖ်",
+    "g": "ဂ်",
+    "k": "က်",
+    "l": "လ်",
+    "m": "မ်",
+    "n": "န်",
+    "p": "ပ်",
+    "r": "ရ်",
+    "s": "စ့်",
+    "t": "တ်",
+    "v": "ဗ်",
+    "z": "ဇ်",
+}
+_DIGRAPHS = {"ph": "ဖ", "ch": "ချ", "sh": "ရှ", "th": "သ", "wh": "ဝ", "qu": "ကွ", "ck": "က်"}
+# Vowel sequences: (initial form, form after a consonant)
+_VOWEL_SEQS = [
+    ("eau", "အို", "ို"),
+    ("ai", "အေ", "ေ"),
+    ("ay", "အေ", "ေ"),
+    ("ey", "အေ", "ေ"),
+    ("ei", "အေ", "ေ"),
+    ("ee", "အိ", "ိ"),
+    ("ea", "အိ", "ိ"),
+    ("ie", "အိ", "ိ"),
+    ("eo", "အို", "ို"),
+    ("oa", "အို", "ို"),
+    ("ow", "အို", "ို"),
+    ("oo", "အု", "ု"),
+    ("ou", "အော", "ော"),
+    ("au", "အော", "ော"),
+    ("aw", "အော", "ော"),
+    ("oi", "အိုင်", "ိုင်"),
+    ("oy", "အိုင်", "ိုင်"),
+    ("ew", "ယူ", "ယူ"),
+    ("ue", "ယူ", "ယူ"),
+    ("ui", "ယူ", "ယူ"),
+    ("ia", "အိယာ", "ိယာ"),
+    ("io", "အိအို", "ိအို"),
+]
+_VOWELS = {"a": ("အာ", "ာ"), "e": ("အီ", "ီ"), "i": ("အိ", "ိ"), "o": ("အို", "ို"), "u": ("အု", "ု")}
+
+
+def transliterate_english(word: str) -> str:
+    """Approximate Burmese-script spelling of an English word (loanword dictionary first,
+    then phonetic grapheme rules). Approximation is deliberate: saying the word roughly
+    beats dropping it, which loses the student's sentence meaning."""
+    w = word.lower()
+    if w in ENGLISH_LOANWORDS:
+        return ENGLISH_LOANWORDS[w]
+    if len(w) > 2 and w.endswith("e") and w[-2] not in "aeiou":
+        w = w[:-1]  # silent final e
+    out: list[str] = []
+    i = 0
+    after_consonant = False
+    last_was_vowel = False
+    while i < len(w):
+        two = w[i : i + 2]
+        if two == "ng":
+            followed_by_vowel = i + 2 < len(w) and w[i + 2] in "aeiou"
+            out.append("င်း" if last_was_vowel and followed_by_vowel else "င်")
+            i += 2
+            after_consonant = False
+            last_was_vowel = False
+            continue
+        if two in _DIGRAPHS:
+            out.append(_DIGRAPHS[two])
+            i += 2
+            after_consonant = True
+            last_was_vowel = False
+            continue
+        seq = next((s for s in _VOWEL_SEQS if w.startswith(s[0], i)), None)
+        if seq is not None:
+            out.append(seq[2] if after_consonant else seq[1])
+            i += len(seq[0])
+            after_consonant = False
+            last_was_vowel = True
+            continue
+        ch = w[i]
+        if ch in _VOWELS:
+            initial, medial = _VOWELS[ch]
+            out.append(medial if after_consonant else initial)
+            i += 1
+            after_consonant = False
+            last_was_vowel = True
+            continue
+        if ch == "x":
+            out.append("ကစ်" if last_was_vowel else "အိတ်ခ်စ်")
+            i += 1
+            after_consonant = False
+            last_was_vowel = False
+            continue
+        if ch == "y" and not (after_consonant or last_was_vowel):
+            initial, medial = _VOWELS["i"]
+            out.append(medial if after_consonant else initial)
+            i += 1
+            after_consonant = False
+            last_was_vowel = True
+            continue
+        letter = _CONSONANTS.get(ch)
+        if ch == "c":
+            letter = "စ" if i + 1 < len(w) and w[i + 1] in "eiy" else "က"
+        elif ch == "g":
+            letter = "ဂျ" if i + 1 < len(w) and w[i + 1] in "eiy" else "ဂ"
+        if letter is None:
+            i += 1
+            continue
+        next_ch = w[i + 1] if i + 1 < len(w) else ""
+        if last_was_vowel and ch in _CODAS and (not next_ch or next_ch not in "aeiou"):
+            out.append(_CODAS[ch])
+            after_consonant = False
+            last_was_vowel = False
+        else:
+            out.append(letter)
+            after_consonant = True
+            last_was_vowel = False
+        i += 1
+    return "".join(out)
+
+
 MAX_SEGMENT_CHARS = 120
 MIN_SEGMENT_CHARS = 20
 
@@ -82,10 +334,11 @@ def _has_myanmar(text: str) -> bool:
 def _spell_latin(match: re.Match[str]) -> str:
     token = match.group(0)
     # Short tokens and acronyms are spelled out (x, pH, DNA, RNA). Longer English words
-    # cannot be pronounced by the model and are dropped.
+    # are transliterated into Burmese script so they are said (approximately) instead
+    # of silently dropped.
     if len(token) <= 3 or (token.isupper() and len(token) <= 5):
         return " " + "".join(LETTER_NAMES[ch.lower()] for ch in token) + " "
-    return " "
+    return f" {transliterate_english(token)} "
 
 
 def prepare_for_speech(text: str) -> str:
@@ -93,7 +346,9 @@ def prepare_for_speech(text: str) -> str:
     text = _BRACKETED.sub(lambda m: m.group(0) if _has_myanmar(m.group(1)) else " ", text)
     text = _SPACED_MINUS.sub(" အနုတ် ", text)
     text = _SPACED_SLASH.sub(" အစား ", text)
+    text = _DIGIT_SLASH.sub(r"\1 အစား \2", text)
     text = _STAR.sub(" အမြှောက် ", text)
+    text = _NUMBER_TOKEN.sub(_number_replacement, text)
     for symbol, word in SYMBOL_WORDS.items():
         text = text.replace(symbol, f" {word} ")
     text = _LATIN_TOKEN.sub(_spell_latin, text)

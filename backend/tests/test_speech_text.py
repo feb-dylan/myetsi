@@ -19,25 +19,47 @@ def test_bracketed_english_is_removed_but_burmese_brackets_kept():
         ("DNA", "ဒီအန်အေ"),
         ("pH", "ပီအိတ်ချ်"),
         ("x", "အိတ်ခ်စ်"),
-        ("5x", "5 အိတ်ခ်စ်"),
+        ("5x", "ငါး အိတ်ခ်စ်"),
     ],
 )
 def test_short_latin_tokens_are_spelled(text, spoken):
     assert prepare_for_speech(text) == spoken
 
 
-def test_long_english_words_are_dropped():
-    assert prepare_for_speech("sine တန်ဖိုး Photosynthesis") == "တန်ဖိုး"
+def test_long_english_words_are_transliterated_not_dropped():
+    assert prepare_for_speech("Photosynthesis တန်ဖိုး") == "ဖိုတိုဆင်းသီးစစ် တန်ဖိုး"
+    assert prepare_for_speech("oxygen") == "အောက်စီဂျင်"
+    assert prepare_for_speech("computer") == "ကွန်ပျူတာ"
+    # Unknown words still come out as Burmese script, never dropped to silence.
+    spoken = prepare_for_speech("tiger")
+    assert spoken and all(ord(c) > 127 for c in spoken.replace(" ", ""))
 
 
 @pytest.mark.parametrize(
     ("text", "spoken"),
     [
-        ("၂ + ၃ = ၅", "၂ အပေါင်း ၃ ညီမျှ ၅"),
-        ("၅ - ၂", "၅ အနုတ် ၂"),
-        ("၆ / ၂", "၆ အစား ၂"),
-        ("၂ * ၃", "၂ အမြှောက် ၃"),
-        ("၅၀%", "၅၀ ရာခိုင်နှုန်း"),
+        ("၅ ခုအနက် ၁ ခု မှန်ပါသည်", "ငါး ခုအနက် တစ် ခု မှန်ပါသည်"),
+        ("စာမျက်နှာ ၂၃", "စာမျက်နှာ နှစ်ဆယ့်သုံး"),
+        ("115", "ရာ့ဆယ့်ငါး"),
+        ("2026", "နှစ်ထောင့်နှစ်ဆယ့်ခြောက်"),
+        ("1,000", "ထောင်"),
+        ("3.14", "သုံး ဒဿမ တစ် လေး"),
+        ("-5", "အနုတ် ငါး"),
+        ("0", "သုည"),
+    ],
+)
+def test_numbers_become_burmese_words(text, spoken):
+    assert prepare_for_speech(text) == spoken
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken"),
+    [
+        ("၂ + ၃ = ၅", "နှစ် အပေါင်း သုံး ညီမျှ ငါး"),
+        ("၅ - ၂", "ငါး အနုတ် နှစ်"),
+        ("၆ / ၂", "ခြောက် အစား နှစ်"),
+        ("၂ * ၃", "နှစ် အမြှောက် သုံး"),
+        ("၅၀%", "ငါးဆယ် ရာခိုင်နှုန်း"),
     ],
 )
 def test_maths_symbols_become_words(text, spoken):
