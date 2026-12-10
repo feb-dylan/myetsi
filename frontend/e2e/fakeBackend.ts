@@ -145,15 +145,6 @@ export async function fakeBackend(page: Page, { signedIn = false } = {}): Promis
           contracted: false,
           pages: 1,
         })
-      case 'POST /api/voice/command':
-      case 'POST /api/voice/command/match':
-        return json(200, {
-          recognized: true,
-          action: 'navigate',
-          target: '/study',
-          transcript: 'study',
-          confidence: 1,
-        })
       default:
         return json(404, err('not_found'))
     }

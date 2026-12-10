@@ -145,11 +145,11 @@ Your settings load automatically on any device where you sign in.
 
 Every problem is explained in plain Burmese, with what to do next. For example: *"No speech was heard. Speak closer to the microphone and try again"*, *"The AI tutor is busy. Wait 20 seconds and ask again"*, or *"The spoken answer stopped. You can read the text in the conversation."* You never get a silent failure or an error code.
 
-### 15. Page Photos (OCR), Braille Export, Voice Commands & Study Progress
+### 15. Page Photos (OCR), Braille Export, Keyboard Guidance & Study Progress
 
 - **Ask from a page photo (OCR):** Upload or snap a textbook page photo (PNG, JPEG, WebP) on the Learning page, or upload scanned PDFs/images in the Library. On-device Tesseract OCR (Burmese Unicode and English) reads the text so the tutor can explain it or place it in your question box.
 - **Braille conversion and export:** Export tutor answers, saved conversations, summaries, or full textbook chapters as embosser-ready `.brf` files or Unicode Braille (supporting both Grade 1 and Grade 2 contracted Burmese Braille, plus English UEB Grade 1).
-- **Voice commands (`Alt + Shift + V`):** Speak or type short Burmese or English commands from anywhere in the app to jump between pages, switch subjects or modes, start summaries or quizzes, control audio playback, or export Braille.
+- **Keyboard control with spoken guidance:** Move with Tab and Shift+Tab, press Enter or Space, choose with the arrow keys, and press Escape to stop any voice. When spoken guidance is on, each page introduces itself and every control is described as it receives focus (for example "Learn by voice, link. Press Enter to open it."), with choices confirmed after they change. **Alt+Shift+I** repeats the page, and the footer switch turns the guidance off for screen-reader users. Learning by voice stays: speak or type a question, snap a photo, and answer quizzes with the buttons or the A–D keys.
 - **Continue where you stopped:** Your summary reading part, mid-quiz progress, and quiz scores (latest and best) are saved automatically—in your account when signed in, or in the active tab for guests—and displayed on the Study and History pages.
 
 ---

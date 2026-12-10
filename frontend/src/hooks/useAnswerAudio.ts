@@ -156,6 +156,13 @@ export function useAnswerAudio(options: AnswerAudioOptions = {}) {
     return true
   }, [update])
 
+  // Spoken guidance takes the floor: pause a playing answer so two voices never overlap.
+  useEffect(() => {
+    const onGuide = () => void pause()
+    window.addEventListener('myetsi:guide-speaking', onGuide)
+    return () => window.removeEventListener('myetsi:guide-speaking', onGuide)
+  }, [pause])
+
   const resume = useCallback(() => {
     if (stateRef.current !== 'paused' || !audioRef.current) return false
     update('playing')

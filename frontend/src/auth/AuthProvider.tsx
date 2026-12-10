@@ -4,7 +4,7 @@ import { setSoundCuesEnabled } from '../accessibility/soundCues'
 import i18n, { DEFAULT_LANGUAGE } from '../i18n'
 import { getMe, logout, type Student } from '../services/account'
 import { clearConversation } from '../services/conversationStore'
-import { rememberProfile } from '../services/preferences'
+import { rememberProfile, SITE_LANGUAGE_STORAGE_KEY, writeStorage } from '../services/preferences'
 import { AuthContext, type AuthStatus, type AuthValue } from './authContext'
 
 function applyLanguage(language: string) {
@@ -29,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSoundCuesEnabled(student.profile.sound_cues)
       rememberProfile(student.profile)
       applyLanguage(student.profile.preferred_language)
+      writeStorage(SITE_LANGUAGE_STORAGE_KEY, student.profile.preferred_language)
       setState({ status: 'signedIn', student })
     } else {
       setSoundCuesEnabled(true)
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearConversation()
     apply(null)
     applyLanguage(DEFAULT_LANGUAGE)
+    writeStorage(SITE_LANGUAGE_STORAGE_KEY, DEFAULT_LANGUAGE)
   }, [apply])
 
   const signOut = useCallback(async () => {

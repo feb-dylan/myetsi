@@ -1,9 +1,15 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import App from '../App'
+import { GUIDE_STORAGE_KEY, setGuideEnabled } from '../accessibility/spokenGuide'
+
+afterEach(() => {
+  window.localStorage.clear()
+  setGuideEnabled(false)
+})
 
 function renderAt(path: string) {
   return render(
@@ -68,7 +74,33 @@ describe('Main navigation', () => {
     expect(screen.getByRole('link', { name: 'အသံဖြင့် လေ့လာရန်' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('link', { name: 'အနှစ်ချုပ်နှင့် စာမေးပွဲ' })).toHaveFocus()
+    // The header's language switch comes after the navigation.
+    await user.tab()
+    expect(screen.getByRole('combobox', { name: 'ဘာသာစကား' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('link', { name: 'လေ့လာမှု စတင်ရန်' })).toHaveFocus()
+  })
+})
+
+describe('Spoken guidance bar', () => {
+  it('is off in automated tests; turning it on is announced and remembered', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    const toggle = screen.getByRole('checkbox', { name: 'အသံလမ်းညွှန် ဖွင့်ရန်' })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    expect(toggle).toBeChecked()
+    expect(window.localStorage.getItem(GUIDE_STORAGE_KEY)).toBe('true')
+    expect(
+      await screen.findByText('အသံလမ်းညွှန် ဖွင့်ထားပါပြီ။ ခလုတ်များအကြား ရွှေ့ရန် Tab ကို နှိပ်ပါ။'),
+    ).toBeInTheDocument()
+  })
+
+  it('has a button that reads the page again', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    await user.click(screen.getByRole('button', { name: 'ဤစာမျက်နှာကို ပြန်ဖတ်ပါ' }))
+    // Nothing to read can fail silently: the page stays usable.
+    expect(screen.getByRole('heading', { level: 1, name: 'MyETSI' })).toBeInTheDocument()
   })
 })

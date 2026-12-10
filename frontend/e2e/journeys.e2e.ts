@@ -71,7 +71,9 @@ test('create an account, ask, then find it in history and continue it', async ({
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('conversation')).toContainText(ANSWER)
 
-  await tabTo(page, page.getByRole('link', { name: t('nav.history') }), 10)
+  // From the question box: through the page controls, the footer guidance bar, and
+  // around to the header navigation (the language switch sits after the nav links).
+  await tabTo(page, page.getByRole('link', { name: t('nav.history') }), 40)
   await page.keyboard.press('Enter')
   await expect(
     page.getByRole('heading', { level: 1, name: t('pages.history.title') }),

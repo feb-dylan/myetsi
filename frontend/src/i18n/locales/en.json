@@ -71,7 +71,17 @@
       "signInTitle": "Create a free account",
       "signInText": "Save your conversations and study progress."
     },
-    "start": "Start learning"
+    "start": "Start learning",
+    "keysTitle": "Keyboard shortcuts",
+    "keys": {
+      "move": "Tab and Shift+Tab — move between controls",
+      "activate": "Enter or Space — use the selected control",
+      "choose": "Arrow keys — choose from a list (subject, language)",
+      "stop": "Escape — stop speaking",
+      "guide": "Alt+Shift+I — hear this page's spoken guidance again",
+      "answer": "Alt+Shift+L — on Learn by voice, go to the latest answer"
+    },
+    "keysTip": "You can turn spoken guidance off at the bottom of every page. If you use a screen reader, leave it off."
   },
   "learning": {
     "intro": "On this page you can ask the AI tutor by voice or by typing. Press Record and speak. When you stop talking for a moment, recording stops and your question is sent automatically. The answer is spoken aloud.",
@@ -521,9 +531,50 @@
   "guide": {
     "title": "Spoken guidance",
     "repeat": "Hear this page again",
-    "repeatHint": "Reads each control aloud in English. Alt+Shift+I",
-    "toggle": "Speak guidance (English)",
-    "on": "Spoken guidance is on.",
-    "off": "Spoken guidance is off. Your screen reader will read the controls."
+    "repeatHint": "Reads this page and every control aloud in the website language. Alt+Shift+I",
+    "toggle": "Speak guidance aloud",
+    "on": "Spoken guidance is on. Press Tab to move between controls.",
+    "off": "Spoken guidance is off. Your screen reader will read the controls.",
+    "language": "Language",
+    "intro": {
+      "home": "MyETSI home. Press Tab to move between the links: Learn by voice, Summaries and quiz, and sign in or create an account.",
+      "learn": "Learn by voice. Choose a subject, the answer language, and where answers come from. Then press Record and ask your question.",
+      "study": "Summaries and quiz. Choose a book and a chapter, then choose Summarize or Quiz.",
+      "history": "My history. Choose a saved conversation, or review your quiz scores and study progress.",
+      "conversation": "A saved conversation. Read the messages, export Braille, or continue this conversation.",
+      "settings": "Settings. Change your profile, preferences, password, or delete your account.",
+      "login": "Sign in. Type your username and password, then press Enter.",
+      "register": "Create an account. Choose a username and a password, then press Enter.",
+      "library": "Library. Upload a textbook as a PDF, text or Markdown file.",
+      "notFound": "Page not found. Press Enter on the link to go back to the home page."
+    },
+    "role": {
+      "link": "link",
+      "button": "button",
+      "comboBox": "combo box",
+      "checkbox": "checkbox",
+      "radio": "radio button",
+      "editBox": "edit box",
+      "passwordBox": "password box",
+      "fileButton": "file upload button"
+    },
+    "state": {
+      "checked": "checked",
+      "notChecked": "not checked",
+      "selected": "selected",
+      "notSelected": "not selected",
+      "unavailable": "unavailable right now"
+    },
+    "hint": {
+      "open": "Press Enter to open it.",
+      "use": "Press Enter to use it.",
+      "space": "Press Space to change it.",
+      "arrowsSelect": "Use the arrow keys to choose.",
+      "arrowsChange": "Use the arrow keys to change it.",
+      "type": "Type here."
+    },
+    "currentPage": "This is the current page.",
+    "changed": "{{name}}: {{value}}.",
+    "shortcut": "Shortcut {{keys}}."
   }
 }

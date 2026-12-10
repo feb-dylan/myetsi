@@ -26,6 +26,7 @@ export const SHORTCUTS = {
   replay: 'Alt+Shift+A',
   send: 'Alt+Shift+S',
   latestAnswer: 'Alt+Shift+L',
+  guide: 'Alt+Shift+I',
   stop: 'Escape',
 } as const
 

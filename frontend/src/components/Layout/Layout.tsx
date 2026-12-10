@@ -5,6 +5,10 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { announce } from '../../accessibility/announcements'
 import { LiveAnnouncer } from '../../accessibility/LiveAnnouncer'
 import { useAuth } from '../../auth/authContext'
+import { useSpokenGuide } from '../../hooks/useSpokenGuide'
+import { SUPPORTED_LANGUAGES, type Language } from '../../i18n'
+import { SITE_LANGUAGE_STORAGE_KEY, writeStorage } from '../../services/preferences'
+import { GuideBar } from './GuideBar'
 
 export const MAIN_CONTENT_ID = 'main-content'
 
@@ -45,11 +49,18 @@ function useFocusOnRouteChange(mainRef: React.RefObject<HTMLElement | null>) {
 }
 
 export function Layout() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const auth = useAuth()
   const navigate = useNavigate()
   const mainRef = useRef<HTMLElement>(null)
   useFocusOnRouteChange(mainRef)
+  // Spoken guidance for students without a screen reader (page intros, focused controls).
+  useSpokenGuide()
+
+  function changeSiteLanguage(next: Language) {
+    writeStorage(SITE_LANGUAGE_STORAGE_KEY, next)
+    void i18n.changeLanguage(next)
+  }
 
   async function signOut() {
     await auth.signOut()
@@ -97,6 +108,23 @@ export function Layout() {
               )}
             </ul>
           </nav>
+          <div>
+            <label htmlFor="site-language" className="sr-only">
+              {t('guide.language')}
+            </label>
+            <select
+              id="site-language"
+              value={i18n.language === 'en' ? 'en' : 'my'}
+              onChange={(event) => changeSiteLanguage(event.target.value as Language)}
+              className="touch-target rounded border-2 border-blue-800 bg-white px-2 py-1 text-base font-bold text-blue-900"
+            >
+              {SUPPORTED_LANGUAGES.map((lng) => (
+                <option key={lng} value={lng}>
+                  {t(`settings.languages.${lng}`)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </header>
 
@@ -108,6 +136,8 @@ export function Layout() {
       >
         <Outlet />
       </main>
+
+      <GuideBar />
 
       <LiveAnnouncer />
     </div>

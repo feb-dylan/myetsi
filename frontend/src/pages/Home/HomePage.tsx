@@ -7,6 +7,7 @@ import { AuthContext } from '../../auth/authContext'
 import { PageHeading } from '../../components/PageHeading/PageHeading'
 
 const STEP_KEYS = ['step1', 'step2', 'step3', 'step4'] as const
+const HOME_KEY_KEYS = ['move', 'activate', 'choose', 'stop', 'guide', 'answer'] as const
 
 /**
  * Home page: a welcoming hero and action cards for sighted helpers, with the same
@@ -120,6 +121,21 @@ export function HomePage() {
         <p className="mt-6 rounded-xl bg-blue-50 p-4 text-base text-blue-950">
           {t('home.voiceHint')}
         </p>
+      </section>
+
+      <section
+        aria-labelledby="keyboard-help-title"
+        className="mt-10 rounded-2xl border-2 border-blue-100 bg-white p-6 shadow-sm"
+      >
+        <h2 id="keyboard-help-title" className="text-2xl font-bold">
+          {t('home.keysTitle')}
+        </h2>
+        <ul className="mt-4 space-y-2 text-lg">
+          {HOME_KEY_KEYS.map((key) => (
+            <li key={key}>{t(`home.keys.${key}`)}</li>
+          ))}
+        </ul>
+        <p className="mt-4 text-base text-slate-700">{t('home.keysTip')}</p>
       </section>
     </>
   )

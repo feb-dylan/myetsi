@@ -8,6 +8,8 @@ import type { Profile } from './account'
 
 export const SUBJECT_STORAGE_KEY = 'myetsi.subject'
 export const SPEAK_STORAGE_KEY = 'myetsi.speakAnswers'
+/** Website language for guests (signed-in students use their profile). */
+export const SITE_LANGUAGE_STORAGE_KEY = 'myetsi.siteLanguage'
 
 export function readStorage(key: string): string | null {
   try {

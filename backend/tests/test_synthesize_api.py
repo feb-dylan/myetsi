@@ -65,7 +65,8 @@ def test_service_prepares_text_normalizes_and_resamples():
 def test_service_nothing_to_say():
     service = TextToSpeechService(FakeSynthesizer(), Settings(_env_file=None))
     with pytest.raises(NothingToSayError):
-        service.synthesize("Photosynthesis!!!")
+        # English words are transliterated now; punctuation alone has nothing to say.
+        service.synthesize("!!!")
 
 
 def test_engine_returning_silence_is_nothing_to_say():
@@ -119,7 +120,7 @@ def test_tts_unavailable(make_client):
 
 @pytest.mark.parametrize(
     ("text", "code"),
-    [("   ", "empty_text"), ("က" * 601, "text_too_long"), ("Hello!!!", "nothing_to_say")],
+    [("   ", "empty_text"), ("က" * 601, "text_too_long"), ("!!!", "nothing_to_say")],
 )
 def test_synthesize_input_errors(make_client, text, code):
     response = make_client(FakeSynthesizer()).post(URL, json={"text": text})

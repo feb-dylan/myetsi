@@ -24,6 +24,13 @@ export function useReadAloud(audio: AudioSink, onError?: () => void) {
 
   useEffect(() => cancel, [cancel])
 
+  // Spoken guidance takes the floor: stop reading so two voices never overlap.
+  useEffect(() => {
+    const onGuide = () => cancel()
+    window.addEventListener('myetsi:guide-speaking', onGuide)
+    return () => window.removeEventListener('myetsi:guide-speaking', onGuide)
+  }, [cancel])
+
   /** Resolves when every segment was made (or false when it failed or was cancelled). */
   const read = useCallback(
     async (segments: string[], language: AnswerLanguage): Promise<boolean> => {
