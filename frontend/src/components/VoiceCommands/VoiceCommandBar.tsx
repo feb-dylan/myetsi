@@ -27,6 +27,7 @@ import {
   SPEAK_STORAGE_KEY,
   writeStorage,
 } from '../../services/preferences'
+import { ASSISTANT_PHRASES, assistantSubjectName } from '../../services/assistantSpeech'
 import {
   dispatchAppCommand,
   dispatchQuizAnswer,
@@ -75,7 +76,7 @@ function isConfirmationText(transcript: string): boolean {
  * Destructive commands (new conversation, page-registered ones) ask for a spoken "yes".
  */
 export function VoiceCommandBar() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const auth = useContext(AuthContext)
@@ -97,13 +98,14 @@ export function VoiceCommandBar() {
     setBusy(value)
   }, [])
 
+  // Spoken replies follow the student's study/answer language (the same setting that
+  // picks the recognizer in onStop below), not the website UI language.
   const speakFeedback = useCallback(
     (msg: string) => {
       if (readStorage(SPEAK_STORAGE_KEY) === 'false') return
-      const lang: AnswerLanguage = i18n.language === 'en' ? 'en' : 'my'
-      void voice.read(splitForSpeech(msg), lang)
+      void voice.read(splitForSpeech(msg), loadAnswerLanguage())
     },
-    [i18n.language, voice],
+    [voice],
   )
 
   const clearPending = useCallback(() => {
@@ -121,6 +123,9 @@ export function VoiceCommandBar() {
 
   const executeResult = useCallback(
     (result: VoiceCommandResult) => {
+      // Spoken feedback in the study language (assistantSpeech); screen text stays in
+      // the UI language via t(). Spoken copies never echo the transcript back.
+      const phrases = ASSISTANT_PHRASES[loadAnswerLanguage()]
       // A pending confirmation takes the next utterance as its answer.
       const pending = pendingRef.current
       if (pending) {
@@ -131,11 +136,11 @@ export function VoiceCommandBar() {
           }
           const msg = t('voiceCommands.confirmed', { text: pending.transcript })
           feedback(msg)
-          speakFeedback(msg)
+          speakFeedback(phrases.confirmed)
         } else {
           const msg = t('voiceCommands.confirmCancelled')
           feedback(msg, true)
-          speakFeedback(msg)
+          speakFeedback(phrases.confirmCancelled)
         }
         return
       }
@@ -187,7 +192,7 @@ export function VoiceCommandBar() {
           conversationRef.current.rounds += 1
           const msg = t('voiceCommands.clarifyPrompt')
           feedback(msg, true)
-          speakFeedback(msg)
+          speakFeedback(phrases.clarifyPrompt)
           return
         } else {
           conversationRef.current.active = false
@@ -195,7 +200,7 @@ export function VoiceCommandBar() {
           const msg = t('voiceCommands.notUnderstood', { text: transcript })
           setLastFeedback(msg)
           announce(msg, 'assertive')
-          speakFeedback(msg)
+          speakFeedback(phrases.notUnderstood)
           return
         }
       }
@@ -211,7 +216,7 @@ export function VoiceCommandBar() {
         confirmTimerRef.current = window.setTimeout(clearPending, CONFIRM_TIMEOUT_MS)
         const msg = t('voiceCommands.confirmPrompt', { text: result.transcript })
         feedback(msg, true)
-        speakFeedback(msg)
+        speakFeedback(phrases.confirmPrompt)
         return
       }
 
@@ -219,7 +224,7 @@ export function VoiceCommandBar() {
       if (registered?.handler()) {
         const msg = t('voiceCommands.executed', { transcript: result.transcript })
         feedback(msg)
-        speakFeedback(msg)
+        speakFeedback(phrases.executed)
         return
       }
 
@@ -228,7 +233,7 @@ export function VoiceCommandBar() {
         dispatchAppCommand({ action: 'quiz_control', target })
         const msg = t('voiceCommands.executed', { transcript: result.transcript })
         feedback(msg)
-        speakFeedback(msg)
+        speakFeedback(phrases.executed)
         return
       }
 
@@ -238,7 +243,7 @@ export function VoiceCommandBar() {
           form.requestSubmit()
           const msg = t('voiceCommands.executed', { transcript: result.transcript })
           feedback(msg)
-          speakFeedback(msg)
+          speakFeedback(phrases.executed)
         } else {
           void playEarcon('error')
           feedback(t('voiceCommands.failed'), true)
@@ -251,7 +256,7 @@ export function VoiceCommandBar() {
           void auth.signOut()
           const msg = t('voiceCommands.executed', { transcript: result.transcript })
           feedback(msg)
-          speakFeedback(msg)
+          speakFeedback(phrases.executed)
         } else {
           feedback(t('voiceCommands.notSignedIn'), true)
         }
@@ -261,7 +266,7 @@ export function VoiceCommandBar() {
       if (action === 'playback' && target === 'photo_page') {
         const msg = t('voiceCommands.executed', { transcript: result.transcript })
         feedback(msg)
-        speakFeedback(msg)
+        speakFeedback(phrases.executed)
         if (pathname === '/learn') {
           dispatchAppCommand({ action, target })
         } else {
@@ -275,7 +280,7 @@ export function VoiceCommandBar() {
         const msg = t('voiceCommands.navigating', { transcript: result.transcript })
         setLastFeedback(msg)
         announce(msg)
-        speakFeedback(msg)
+        speakFeedback(phrases.navigating)
         if (pathname !== target) void navigate(target)
         return
       }
@@ -285,7 +290,9 @@ export function VoiceCommandBar() {
         const msg = t('voiceCommands.subjectChosen', { subject: subjectName })
         setLastFeedback(msg)
         announce(msg)
-        speakFeedback(msg)
+        speakFeedback(
+          phrases.subjectChosen(assistantSubjectName(loadAnswerLanguage(), target as SubjectId)),
+        )
         dispatchAppCommand({ action, target })
         if (pathname !== '/learn') void navigate('/learn')
         return
@@ -295,7 +302,7 @@ export function VoiceCommandBar() {
         const msg = t(`tutor.modeChanged.${target}`)
         setLastFeedback(msg)
         announce(msg)
-        speakFeedback(msg)
+        speakFeedback(phrases.modeChanged(target as StudyMode))
         dispatchAppCommand({ action, target })
         return
       }
@@ -304,7 +311,7 @@ export function VoiceCommandBar() {
         const msg = t(`tutor.languageChanged.${target}`)
         setLastFeedback(msg)
         announce(msg)
-        speakFeedback(msg)
+        speakFeedback(phrases.languageChanged(target as AnswerLanguage))
         dispatchAppCommand({ action, target })
         return
       }
@@ -312,7 +319,7 @@ export function VoiceCommandBar() {
         const msg = t('voiceCommands.openingStudy', { transcript: result.transcript })
         setLastFeedback(msg)
         announce(msg)
-        speakFeedback(msg)
+        speakFeedback(phrases.openingStudy)
         if (pathname === '/study') {
           dispatchAppCommand({ action, target })
         } else {
@@ -326,7 +333,7 @@ export function VoiceCommandBar() {
           const msg = t('voiceCommands.helpSpoken')
           setLastFeedback(msg)
           announce(msg)
-          speakFeedback(msg)
+          speakFeedback(phrases.helpSpoken)
           return
         }
         if (target === 'braille') {
@@ -428,9 +435,9 @@ export function VoiceCommandBar() {
   // missing-choice questions and post-answer menu. Speaking never opens the mic;
   // the student taps the big button to answer.
   useEffect(() => {
-    return subscribeVoicePrompts(({ message }) => {
+    return subscribeVoicePrompts(({ message, spoken }) => {
       feedback(message)
-      speakFeedback(message)
+      speakFeedback(spoken ?? message)
     })
   }, [feedback, speakFeedback])
 

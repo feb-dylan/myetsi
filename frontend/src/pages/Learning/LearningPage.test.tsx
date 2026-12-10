@@ -250,7 +250,7 @@ describe('Learning page: typed questions', () => {
     expect(button).toHaveFocus()
     expect(tutorStatus()).toHaveTextContent('စကားဝိုင်း အသစ် စတင်ပါပြီ')
     // The assistant then introduces the new conversation and asks what to study.
-    await waitFor(() => expect(polite()).toHaveTextContent('AI အကူအညီပေးသူ'))
+    await waitFor(() => expect(polite()).toHaveTextContent('ဉာဏ်ရည်တု လက်ထောက်'))
     expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
@@ -464,7 +464,7 @@ describe('Learning page: language and mode switches', () => {
     const { ws } = connect()
     await user.click(english())
     expect(ws.messages()).toContainEqual({ type: 'set_language', language: 'en' })
-    await waitFor(() => expect(polite()).toHaveTextContent('English ဘာသာဖြင့် မေးဖြေပါမည်'))
+    await waitFor(() => expect(polite()).toHaveTextContent('အင်္ဂလိပ်ဘာသာဖြင့် မေးဖြေပါမည်'))
     expect(window.localStorage.getItem('myetsi.answerLanguage')).toBe('en')
   })
 
@@ -511,12 +511,12 @@ describe('Learning page: voice conversation setup (စကားဝိုင်�
       const { ws } = connect()
       // The assistant introduces itself when the new conversation opens — speaking
       // only; the microphone stays off until the student taps it.
-      await waitFor(() => expect(prompts.some((p) => p.message.includes('AI'))).toBe(true))
+      await waitFor(() => expect(prompts.some((p) => p.spoken?.includes('ဟေး'))).toBe(true))
       expect(prompts[0].listenAfter).toBe(false)
 
       // Subject only: the assistant asks for the language, nothing is applied yet.
       act(() => dispatchAppCommand({ action: 'question', target: 'I want to learn Physics' }))
-      await waitFor(() => expect(prompts.some((p) => p.message.includes('English'))).toBe(true))
+      await waitFor(() => expect(prompts.some((p) => p.message.includes('အင်္ဂလိပ်'))).toBe(true))
       expect(screen.getByLabelText(L.subject)).toHaveValue('myanmar')
 
       // Language given: subject + language are applied and the session is ready.

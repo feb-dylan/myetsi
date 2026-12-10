@@ -85,7 +85,11 @@ export function subscribeAppCommands(handler: (event: AppCommandEvent) => void):
 const VOICE_PROMPT_EVENT = 'myetsi:voice-prompt'
 
 export interface VoicePromptDetail {
+  /** Screen/live-region text, in the website UI language. */
   message: string
+  /** Text actually spoken, in the student's study language (services/assistantSpeech).
+   *  Falls back to `message` when omitted. */
+  spoken?: string
   /** Keep listening after speaking (default true); false = speak only. */
   listenAfter?: boolean
 }

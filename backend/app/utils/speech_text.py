@@ -169,6 +169,16 @@ ENGLISH_LOANWORDS = {
     "vaccine": "ဗက်ဆင်း",
     "metal": "မီတယ်",
     "alloy": "အယ်လွိုင်း",
+    # Everyday/app loanwords, as Burmese speakers actually say them (needs native review).
+    "english": "အင်္ဂလိပ်",
+    "burmese": "ဗမာ",
+    "myanmar": "မြန်မာ",
+    "braille": "ဘရိုင်း",
+    "settings": "ဆက်တင်",
+    "screen": "စခရင်",
+    "reader": "ရီဒါ",
+    "quiz": "ကွိစ်",
+    "photo": "ဓာတ်ပုံ",
 }
 
 _CONSONANTS = {

@@ -43,6 +43,11 @@ import {
   writeStorage,
 } from '../../services/preferences'
 import {
+  ASSISTANT_PHRASES,
+  assistantLanguageName,
+  assistantSubjectName,
+} from '../../services/assistantSpeech'
+import {
   dispatchVoicePrompt,
   parseSessionChoice,
   subscribeAppCommands,
@@ -311,13 +316,30 @@ export function LearningPage() {
       : setup.subject
         ? t(`tutor.subjects.${setup.subject}`)
         : ''
+    // Spoken copy follows the study language being collected (or the saved choice);
+    // the screen text above stays in the website UI language.
+    const spokenLang = setup.language ?? loadAnswerLanguage()
+    const phrases = ASSISTANT_PHRASES[spokenLang]
+    const spokenSubjectName = assistantSubjectName(
+      spokenLang,
+      setup.free ? 'free' : (setup.subject ?? null),
+    )
     if (missingSubject && !setup.language) {
-      dispatchVoicePrompt({ message: t('learnSession.askBoth'), listenAfter: false })
+      dispatchVoicePrompt({
+        message: t('learnSession.askBoth'),
+        spoken: phrases.askBoth,
+        listenAfter: false,
+      })
     } else if (missingSubject) {
-      dispatchVoicePrompt({ message: t('learnSession.askSubject'), listenAfter: false })
+      dispatchVoicePrompt({
+        message: t('learnSession.askSubject'),
+        spoken: phrases.askSubject,
+        listenAfter: false,
+      })
     } else if (!setup.language) {
       dispatchVoicePrompt({
         message: t('learnSession.askLanguage', { subject: subjectName }),
+        spoken: phrases.askLanguage(spokenSubjectName),
         listenAfter: false,
       })
     } else {
@@ -334,6 +356,10 @@ export function LearningPage() {
           subject: subjectName,
           language: t(setup.language === 'en' ? 'learnSession.langEn' : 'learnSession.langMy'),
         }),
+        spoken: phrases.ready(
+          spokenSubjectName,
+          assistantLanguageName(spokenLang, setup.language ?? spokenLang),
+        ),
         listenAfter: false,
       })
     }
@@ -376,7 +402,16 @@ export function LearningPage() {
       auth.status === 'signedIn' && auth.student
         ? displayName(auth.student)
         : t('voiceCommands.guestName')
-    dispatchVoicePrompt({ message: t('learnSession.intro', { name }), listenAfter: false })
+    const lang = loadAnswerLanguage()
+    const spokenName =
+      auth.status === 'signedIn' && auth.student
+        ? displayName(auth.student)
+        : ASSISTANT_PHRASES[lang].guestName
+    dispatchVoicePrompt({
+      message: t('learnSession.intro', { name }),
+      spoken: ASSISTANT_PHRASES[lang].intro(spokenName),
+      listenAfter: false,
+    })
   }, [audio, auth, say, session, t])
 
   useEffect(() => {
@@ -401,7 +436,11 @@ export function LearningPage() {
           newConversation()
         } else if (target === 'photo_page') {
           document.getElementById('page-image-input')?.focus()
-          dispatchVoicePrompt({ message: t('learnSession.photoGuide'), listenAfter: false })
+          dispatchVoicePrompt({
+            message: t('learnSession.photoGuide'),
+            spoken: ASSISTANT_PHRASES[loadAnswerLanguage()].photoGuide,
+            listenAfter: false,
+          })
         }
       }
     })
@@ -417,7 +456,16 @@ export function LearningPage() {
       auth.status === 'signedIn' && auth.student
         ? displayName(auth.student)
         : t('voiceCommands.guestName')
-    dispatchVoicePrompt({ message: t('learnSession.intro', { name }), listenAfter: false })
+    const lang = loadAnswerLanguage()
+    const spokenName =
+      auth.status === 'signedIn' && auth.student
+        ? displayName(auth.student)
+        : ASSISTANT_PHRASES[lang].guestName
+    dispatchVoicePrompt({
+      message: t('learnSession.intro', { name }),
+      spoken: ASSISTANT_PHRASES[lang].intro(spokenName),
+      listenAfter: false,
+    })
   }, [auth.status, auth.student, t])
 
   // After each answer, offer the next-step menu by voice (new question / Braille /
@@ -431,8 +479,12 @@ export function LearningPage() {
     const audioDone = !speak || audio.state === 'ended' || audio.state === 'stopped'
     if (!audioDone) return
     promptedAnswerRef.current = key
-    dispatchVoicePrompt({ message: t('learnSession.postAnswer'), listenAfter: false })
-  }, [audio.state, session.messages, speak, t])
+    dispatchVoicePrompt({
+      message: t('learnSession.postAnswer'),
+      spoken: ASSISTANT_PHRASES[language].postAnswer,
+      listenAfter: false,
+    })
+  }, [audio.state, language, session.messages, speak, t])
 
   useKeyboardShortcuts([
     {

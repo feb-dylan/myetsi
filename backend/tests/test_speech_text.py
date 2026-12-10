@@ -30,6 +30,10 @@ def test_long_english_words_are_transliterated_not_dropped():
     assert prepare_for_speech("Photosynthesis တန်ဖိုး") == "ဖိုတိုဆင်းသီးစစ် တန်ဖိုး"
     assert prepare_for_speech("oxygen") == "အောက်စီဂျင်"
     assert prepare_for_speech("computer") == "ကွန်ပျူတာ"
+    # Established Burmese spellings, not phonetic guesses.
+    assert prepare_for_speech("English") == "အင်္ဂလိပ်"
+    assert prepare_for_speech("Burmese") == "ဗမာ"
+    assert prepare_for_speech("Braille") == "ဘရိုင်း"
     # Unknown words still come out as Burmese script, never dropped to silence.
     spoken = prepare_for_speech("tiger")
     assert spoken and all(ord(c) > 127 for c in spoken.replace(" ", ""))
