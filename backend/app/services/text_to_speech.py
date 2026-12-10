@@ -10,7 +10,8 @@ import logging
 import threading
 import time
 import wave
-from dataclasses import dataclass
+from collections import OrderedDict
+from dataclasses import dataclass, replace
 
 import numpy as np
 import torch
@@ -25,6 +26,12 @@ from app.utils.speech_text import prepare_for_speech, speech_segments
 logger = logging.getLogger(__name__)
 
 PEAK_LEVEL = 0.9
+
+#: Identical phrases repeat constantly (spoken-guidance control names, page introductions,
+#: study read-aloud intros). Synthesis is deterministic (fixed seed), so each prepared text
+#: is synthesized once per service and then replayed from memory. Bounded to keep memory
+#: small: a cached segment is typically 100-300 KB of WAV.
+CACHE_LIMIT = 64
 
 
 class NothingToSayError(ValueError):
@@ -61,6 +68,8 @@ class TextToSpeechService:
         self.settings = settings
         # CPU inference is heavy: a bounded number at a time.
         self._slots = threading.BoundedSemaphore(settings.max_concurrent_syntheses)
+        self._cache: OrderedDict[str, SynthesisResult] = OrderedDict()
+        self._cache_lock = threading.Lock()
 
     @property
     def language(self) -> str:
@@ -101,7 +110,20 @@ class TextToSpeechService:
         """Blocking; call from a worker thread. Text should be one segment (a sentence)."""
         started = time.perf_counter()
         speech = self._prepare(text)
+        with self._cache_lock:
+            cached = self._cache.get(speech)
+            if cached is not None:
+                self._cache.move_to_end(speech)
+        if cached is not None:
+            # Already synthesized once (e.g. a guidance phrase the student tabs past again):
+            # replay instantly instead of queueing behind the one synthesis slot.
+            return replace(cached, processing_ms=0)
         with self._slots:
+            with self._cache_lock:
+                cached = self._cache.get(speech)
+                if cached is not None:
+                    self._cache.move_to_end(speech)
+                    return replace(cached, processing_ms=0)
             samples = self.synthesizer.synthesize(speech)
         if samples.size == 0:
             raise NothingToSayError("The text contains nothing to say.")
@@ -116,7 +138,7 @@ class TextToSpeechService:
             processing_ms,
             self.synthesizer.name,
         )
-        return SynthesisResult(
+        result = SynthesisResult(
             audio=encode_wav(samples, rate),
             media_type="audio/wav",
             sample_rate=rate,
@@ -124,6 +146,12 @@ class TextToSpeechService:
             processing_ms=processing_ms,
             engine=self.synthesizer.name,
         )
+        with self._cache_lock:
+            self._cache[speech] = result
+            self._cache.move_to_end(speech)
+            while len(self._cache) > CACHE_LIMIT:
+                self._cache.popitem(last=False)
+        return result
 
 
 def build_synthesizer(settings: Settings) -> SpeechSynthesizer:

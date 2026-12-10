@@ -179,6 +179,9 @@ ENGLISH_LOANWORDS = {
     "reader": "ရီဒါ",
     "quiz": "ကွိစ်",
     "photo": "ဓာတ်ပုံ",
+    # The Enter key's Burmese name, as students are taught it (user decision, 2026-12-10).
+    # The Burmese UI strings use it too, instead of the Latin word "Enter".
+    "enter": "အန်းတား",
 }
 
 _CONSONANTS = {

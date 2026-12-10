@@ -21,6 +21,7 @@ import { ShortcutHelp } from '../../components/VoiceControls/ShortcutHelp'
 import { VoiceControls } from '../../components/VoiceControls/VoiceControls'
 import { useAnswerAudio } from '../../hooks/useAnswerAudio'
 import { useLearningSession } from '../../hooks/useLearningSession'
+import { stopGuideVoice } from '../../services/guideVoice'
 import { updateProfile } from '../../services/account'
 import {
   VISIBLE_SUBJECT_IDS,
@@ -195,6 +196,9 @@ export function LearningPage() {
     onAnswer: (answer, willSpeak) => {
       clearStillThinking()
       heardRef.current = false
+      // The answer owns the voice now: cancel any guidance still being synthesized so it
+      // neither competes for the one TTS slot nor talks over the answer.
+      stopGuideVoice()
       if (willSpeak) {
         // The answer is about to be spoken: a short notice, so the screen reader does not
         // read the whole text over the voice. The text stays in the conversation.
@@ -227,6 +231,7 @@ export function LearningPage() {
 
   const onRecordStart = useCallback(() => {
     // Interrupt: the student is speaking, so stop the answer and any pending question.
+    stopGuideVoice()
     audio.unlock()
     audio.stop()
     session.cancel()

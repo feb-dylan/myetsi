@@ -69,6 +69,18 @@ def test_service_nothing_to_say():
         service.synthesize("!!!")
 
 
+def test_service_caches_identical_text():
+    synth = FakeSynthesizer()
+    service = TextToSpeechService(synth, Settings(_env_file=None))
+    first = service.synthesize("မင်္ဂလာပါ။")
+    second = service.synthesize("မင်္ဂလာပါ။")
+    assert synth.texts == ["မင်္ဂလာပါ။"]  # synthesized once, then replayed from cache
+    assert second.audio == first.audio
+    assert second.processing_ms == 0
+    service.synthesize("ကျေးဇူးတင်ပါသည်။")
+    assert len(synth.texts) == 2
+
+
 def test_engine_returning_silence_is_nothing_to_say():
     class Empty(FakeSynthesizer):
         def synthesize(self, text):

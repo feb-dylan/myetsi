@@ -34,6 +34,9 @@ def test_long_english_words_are_transliterated_not_dropped():
     assert prepare_for_speech("English") == "အင်္ဂလိပ်"
     assert prepare_for_speech("Burmese") == "ဗမာ"
     assert prepare_for_speech("Braille") == "ဘရိုင်း"
+    # The Enter key is taught in Burmese as အန်းတား (user decision, 2026-12-10).
+    assert prepare_for_speech("Enter") == "အန်းတား"
+    assert prepare_for_speech("Enter ကို နှိပ်ပါ") == "အန်းတား ကို နှိပ်ပါ"
     # Unknown words still come out as Burmese script, never dropped to silence.
     spoken = prepare_for_speech("tiger")
     assert spoken and all(ord(c) > 127 for c in spoken.replace(" ", ""))

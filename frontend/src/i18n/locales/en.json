@@ -548,16 +548,6 @@
       "library": "Library. Upload a textbook as a PDF, text or Markdown file.",
       "notFound": "Page not found. Press Enter on the link to go back to the home page."
     },
-    "role": {
-      "link": "link",
-      "button": "button",
-      "comboBox": "combo box",
-      "checkbox": "checkbox",
-      "radio": "radio button",
-      "editBox": "edit box",
-      "passwordBox": "password box",
-      "fileButton": "file upload button"
-    },
     "state": {
       "checked": "checked",
       "notChecked": "not checked",

@@ -2,10 +2,12 @@
  * Spoken guidance for blind students who do not use a screen reader.
  *
  * When the guide is on, the website introduces each page and says what the control
- * that just received focus is ("Learn by voice, link. Press Enter to open it."), and
- * confirms choices ("Subject: Biology."). Text is built from the visible labels, so it
- * speaks the website language (Burmese or English) with the matching voice — switch the
- * website language in the header for English guidance.
+ * that just received focus is ("Learn by voice. Press Enter to open it."), and
+ * confirms choices ("Subject: Biology."). The control's role ("link", "button", …)
+ * is not announced: the name plus the action to use it already say everything, and
+ * shorter phrases cost less of the shared TTS quota. Text is built from the visible
+ * labels, so it speaks the website language (Burmese or English) with the matching
+ * voice — switch the website language in the header for English guidance.
  *
  * It never reads page content: answers, summaries and quiz questions are spoken by the
  * study voice on their own pages.
@@ -134,46 +136,46 @@ export function describeFocus(element: Element, t: TFunction): string | null {
       element.getAttribute('aria-current') === 'page'
         ? ` ${t('guide.currentPage')}`
         : ` ${t('guide.hint.open')}`
-    return `${name}, ${t('guide.role.link')}.${current}${shortcut}`
+    return `${name}.${current}${shortcut}`
   }
 
   if (element instanceof HTMLSelectElement) {
     const value = collapse(element.selectedOptions[0]?.textContent ?? '')
     const state = value ? ` ${value} ${t('guide.state.selected')}.` : ''
-    return `${name}, ${t('guide.role.comboBox')}.${state} ${t('guide.hint.arrowsChange')}${shortcut}`
+    return `${name}.${state} ${t('guide.hint.arrowsChange')}${shortcut}`
   }
 
   if (element instanceof HTMLInputElement) {
     switch (element.type) {
       case 'checkbox':
-        return `${name}, ${t('guide.role.checkbox')}, ${
+        return `${name}, ${
           element.checked ? t('guide.state.checked') : t('guide.state.notChecked')
         }. ${t('guide.hint.space')}${shortcut}`
       case 'radio':
-        return `${name}, ${t('guide.role.radio')}, ${
+        return `${name}, ${
           element.checked ? t('guide.state.selected') : t('guide.state.notSelected')
         }. ${t('guide.hint.arrowsSelect')}${shortcut}`
       case 'password':
-        return `${name}, ${t('guide.role.passwordBox')}. ${t('guide.hint.type')}${shortcut}`
+        return `${name}. ${t('guide.hint.type')}${shortcut}`
       case 'file':
-        return `${name}, ${t('guide.role.fileButton')}. ${t('guide.hint.use')}${shortcut}`
+        return `${name}. ${t('guide.hint.use')}${shortcut}`
       case 'submit':
       case 'button':
-        return `${name}, ${t('guide.role.button')}. ${t('guide.hint.use')}${shortcut}`
+        return `${name}. ${t('guide.hint.use')}${shortcut}`
       case 'hidden':
         return null
       default:
-        return `${name}, ${t('guide.role.editBox')}. ${t('guide.hint.type')}${shortcut}`
+        return `${name}. ${t('guide.hint.type')}${shortcut}`
     }
   }
 
   if (element instanceof HTMLTextAreaElement) {
-    return `${name}, ${t('guide.role.editBox')}. ${t('guide.hint.type')}${shortcut}`
+    return `${name}. ${t('guide.hint.type')}${shortcut}`
   }
 
   if (element instanceof HTMLButtonElement || element.getAttribute('role') === 'button') {
     const hint = isUnavailable(element) ? t('guide.state.unavailable') : t('guide.hint.use')
-    return `${name}, ${t('guide.role.button')}. ${hint}${shortcut}`
+    return `${name}. ${hint}${shortcut}`
   }
 
   return null

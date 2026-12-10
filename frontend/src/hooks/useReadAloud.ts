@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 
 import { synthesizeSpeech, type AnswerLanguage } from '../services/api'
+import { stopGuideVoice } from '../services/guideVoice'
 import type { AudioSink } from './useLearningSession'
 
 /**
@@ -35,6 +36,9 @@ export function useReadAloud(audio: AudioSink, onError?: () => void) {
   const read = useCallback(
     async (segments: string[], language: AnswerLanguage): Promise<boolean> => {
       cancel()
+      // Study text owns the voice now: cancel guidance so it does not compete for the
+      // single TTS slot (which would delay these segments) or talk over the reading.
+      stopGuideVoice()
       const controller = new AbortController()
       controllerRef.current = controller
       const pieces = segments.filter((s) => s.trim())

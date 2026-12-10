@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { installFakeServer } from '../test/fakeServer'
+import { error, installFakeServer } from '../test/fakeServer'
 import { installMediaMocks, uninstallMediaMocks } from '../test/mediaMocks'
 import { speakGuide, stopGuideVoice } from './guideVoice'
 
@@ -48,5 +48,29 @@ describe('guide voice', () => {
     await vi.waitFor(() => expect(server.callsTo('POST /api/speech/synthesize')).toHaveLength(1))
     stopGuideVoice()
     expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
+  })
+
+  // Last on purpose: the 429 cooldown is module state and must not leak into other tests.
+  it('backs off after a 429 instead of requesting every phrase, but still plays cached ones', async () => {
+    const busy = installFakeServer({
+      'POST /api/speech/synthesize': error(429, 'rate_limited', { 'Retry-After': '30' }),
+    })
+    speakGuide('A brand-new phrase.', 'en')
+    await vi.waitFor(() => expect(busy.callsTo('POST /api/speech/synthesize')).toHaveLength(1))
+    // Let the 429 response be processed (that is what starts the cooldown).
+    await new Promise((resolve) => setTimeout(resolve, 150))
+
+    // During cooldown a new phrase is skipped silently — no further request is fired.
+    speakGuide('Another new phrase.', 'en')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(busy.callsTo('POST /api/speech/synthesize')).toHaveLength(1)
+
+    // A phrase synthesized earlier (first test) still plays from memory.
+    const plays = vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length
+    speakGuide('Learn by voice, link.', 'en')
+    await vi.waitFor(() =>
+      expect(vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length).toBeGreaterThan(plays),
+    )
+    expect(busy.callsTo('POST /api/speech/synthesize')).toHaveLength(1)
   })
 })

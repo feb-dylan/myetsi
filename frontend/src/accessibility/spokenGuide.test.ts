@@ -36,16 +36,16 @@ describe('spoken guidance text', () => {
     `)
     const [link, button, select, checkbox] = Array.from(host.children) as HTMLElement[]
     const radio = host.querySelector('input[type="radio"]') as HTMLElement
-    expect(describeFocus(link, t)).toBe('Learn by voice, link. Press Enter to open it.')
-    expect(describeFocus(button, t)).toBe('Record, button. Press Enter to use it.')
+    expect(describeFocus(link, t)).toBe('Learn by voice. Press Enter to open it.')
+    expect(describeFocus(button, t)).toBe('Record. Press Enter to use it.')
     expect(describeFocus(select, t)).toBe(
-      'Subject, combo box. Biology selected. Use the arrow keys to change it.',
+      'Subject. Biology selected. Use the arrow keys to change it.',
     )
     expect(describeFocus(checkbox, t)).toBe(
-      'Speak answers, checkbox, checked. Press Space to change it.',
+      'Speak answers, checked. Press Space to change it.',
     )
     expect(describeFocus(radio, t)).toBe(
-      'English, radio button, selected. Use the arrow keys to choose.',
+      'English, selected. Use the arrow keys to choose.',
     )
   })
 
@@ -53,7 +53,7 @@ describe('spoken guidance text', () => {
     const link = render('<a href="/" aria-current="page" aria-keyshortcuts="Alt+Shift+I">Home</a>')
       .firstElementChild as Element
     expect(describeFocus(link, t)).toBe(
-      'Home, link. This is the current page. Shortcut Alt+Shift+I.',
+      'Home. This is the current page. Shortcut Alt+Shift+I.',
     )
   })
 
