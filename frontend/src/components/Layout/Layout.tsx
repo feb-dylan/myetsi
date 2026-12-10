@@ -5,7 +5,6 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { announce } from '../../accessibility/announcements'
 import { LiveAnnouncer } from '../../accessibility/LiveAnnouncer'
 import { useAuth } from '../../auth/authContext'
-import { VoiceCommandBar } from '../VoiceCommands/VoiceCommandBar'
 
 export const MAIN_CONTENT_ID = 'main-content'
 
@@ -109,10 +108,6 @@ export function Layout() {
       >
         <Outlet />
       </main>
-
-      <footer className="border-t-2 border-blue-100 bg-white">
-        <VoiceCommandBar />
-      </footer>
 
       <LiveAnnouncer />
     </div>

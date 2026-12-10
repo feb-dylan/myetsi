@@ -51,13 +51,13 @@
     "badge": "Grade 12 • Burmese and English",
     "intro": "MyETSI is an educational website for blind and visually impaired students: ask a question by voice and listen to the answer.",
     "menuTitle": "What you can do",
-    "voiceHint": "Tap the big voice button at the bottom of every page, then tell me where you want to go — learn, study, history, settings or braille.",
+    "voiceHint": "Use the keyboard: press Tab to move between controls and Enter to open one. On a phone, spoken guidance reads each control aloud in English.",
     "howTitle": "How it works",
     "steps": {
-      "step1": "Say “Hey MyETSI” or press the Voice command button.",
-      "step2": "Say your question — or where you want to go.",
-      "step3": "When you finish speaking, stay quiet for a moment. Recording stops and is sent automatically.",
-      "step4": "Listen to the answer. You can play it again if you want."
+      "step1": "Press Tab to move between controls. Spoken guidance reads each one aloud in English.",
+      "step2": "Press Enter on the page you want — for example Learn by voice.",
+      "step3": "Choose a subject and language, press Record, and speak your question.",
+      "step4": "Listen to the answer. Press Alt+Shift+A to hear it again."
     },
     "cards": {
       "learnTitle": "Learn by voice",
@@ -416,7 +416,7 @@
   "quiz": {
     "questionOf": "Question {{n}} of {{total}}",
     "choices": "Answer choices",
-    "howToAnswer": "Tap the big voice button below and say the answer words, or the letter (A, B, C, D). Speaking the answer words works best. Buttons, A–D keys and Alt+Shift+1 to 4 also work.",
+    "howToAnswer": "Choose an answer with the buttons, or press the letter key A, B, C or D. Alt+Shift+1 to 4 also works.",
     "readAgain": "Read the question again",
     "checking": "Checking your answer…",
     "checkFailed": "Could not check the answer. Please try again.",
@@ -518,52 +518,12 @@
     "previewLabel": "Unicode Braille output",
     "failed": "Could not convert to Braille right now. Please try again."
   },
-  "voiceCommands": {
-    "title": "Voice commands (Alt+Shift+V)",
-    "hint": "Tap the big button (or Alt+Shift+V), then tell me anything — a place to go, a subject, a question — and I'll do it. Buttons and shortcuts still work.",
-    "button": "Tap & tell MyETSI",
-    "stopButton": "Stop command",
-    "processing": "Checking command…",
-    "listening": "Listening for a command…",
-    "showHelp": "Command list",
-    "hideHelp": "Hide commands",
-    "examplesTitle": "Examples you can say (Burmese or English):",
-    "examples": {
-      "subjects": "Subjects: Biology, Physics, Chemistry, Mathematics, Myanmar, English",
-      "study": "Study: Summarize, Quiz",
-      "modes": "Modes: Textbook mode, Free mode, Burmese, English",
-      "playback": "Playback: Pause, Resume, Replay, Stop, New conversation, Braille, Save settings",
-      "navigation": "Pages: Home, Learn, Study, History, Settings"
-    },
-    "typeLabel": "Type a command",
-    "typePlaceholder": "Type a command (e.g. Biology, Quiz, History)",
-    "runText": "Run command",
-    "navigating": "Opening {{transcript}}.",
-    "subjectChosen": "Switched to {{subject}}.",
-    "openingStudy": "Opening study for {{transcript}}.",
-    "executed": "Running command: {{transcript}}.",
-    "helpSpoken": "You can say a subject like Biology, or say Summarize, Quiz, History, Settings, Pause, Replay, Stop, or Braille.",
-    "noBrailleYet": "Ask a question first or open the Study page to export Braille.",
-    "notUnderstood": "Did not recognize a command from: {{text}}. Open Command list to see examples.",
-    "failed": "Could not run the voice command. Please try again.",
-    "confirmPrompt": "You said: {{text}}. Say yes to confirm, or anything else to cancel.",
-    "confirmCancelled": "Cancelled.",
-    "confirmed": "Confirmed: {{text}}.",
-    "questionSent": "Asking the tutor: {{text}}",
-    "guestName": "friend",
-    "clarifyPrompt": "Where would you like to go — history, study, settings, braille, or ask a question?",
-    "notSignedIn": "You are not signed in."
-  },
-  "learnSession": {
-    "intro": "Hey {{name}}! I'm your AI assistant. Six subjects plus general knowledge — which one, and Burmese or English? Tell me in one sentence, or tap the mic.",
-    "askBoth": "Which subject would you like — Myanmar, English, Mathematics, Physics, Chemistry, Biology, or general knowledge? And which language — Burmese or English?",
-    "askSubject": "Which subject would you like — Myanmar, English, Mathematics, Physics, Chemistry, Biology, or general knowledge?",
-    "askLanguage": "Great, we'll learn {{subject}}. Which language — Burmese or English?",
-    "ready": "Great! We'll study {{subject}} in {{language}}. What would you like to ask?",
-    "postAnswer": "That's the answer. Next: a new question, Braille, photo, a new conversation, or another page?",
-    "photoGuide": "Point the camera at the textbook page and choose the photo — a helper can hold the camera. Then say Explain to ask about it, or Copy to put the text in the question box.",
-    "generalKnowledge": "general knowledge",
-    "langMy": "Burmese",
-    "langEn": "English"
+  "guide": {
+    "title": "Spoken guidance",
+    "repeat": "Hear this page again",
+    "repeatHint": "Reads each control aloud in English. Alt+Shift+I",
+    "toggle": "Speak guidance (English)",
+    "on": "Spoken guidance is on.",
+    "off": "Spoken guidance is off. Your screen reader will read the controls."
   }
 }

@@ -8,7 +8,6 @@ import { secondaryButton } from '../../components/AudioPlayer/AudioPlayer'
 import { primaryButton } from '../../components/Form/styles'
 import { type AnswerLanguage } from '../../services/api'
 import { answerQuestion, type AnswerResult, type QuizQuestion } from '../../services/library'
-import { subscribeAppCommands, subscribeQuizAnswers } from '../../services/voiceCommands'
 import { OPTION_LETTERS, SPOKEN } from './spoken'
 
 interface Props {
@@ -43,9 +42,9 @@ function isTyping(): boolean {
 }
 
 /**
- * One question at a time: it is read aloud with its four options; the student answers by
- * voice (letter, number or the answer's words), with the buttons, with the letter keys A-D,
- * or with Alt+Shift+1-4.
+ * One question at a time: it is read aloud with its four options; the student answers with
+ * the answer buttons, the letter keys A-D, or Alt+Shift+1-4 (bare letters are unreliable for
+ * speech recognition, so answers stay on the keyboard).
  * The feedback says whether it was right, which answer is right, why, and the page.
  */
 export function QuizRunner({
@@ -159,59 +158,6 @@ export function QuizRunner({
     }
     setIndex((i) => i + 1)
   }
-
-  // Voice commands while a quiz is on screen: next / restart / exit / read again.
-  const controlRef = useRef({
-    next,
-    readQuestion,
-    onRestart,
-    onExit,
-    choose,
-    busy,
-    result,
-    done,
-    question,
-  })
-  useEffect(() => {
-    controlRef.current = {
-      next,
-      readQuestion,
-      onRestart,
-      onExit,
-      choose,
-      busy,
-      result,
-      done,
-      question,
-    }
-  })
-  useEffect(() => {
-    return subscribeAppCommands(({ action, target }) => {
-      if (action !== 'quiz_control') return
-      const control = controlRef.current
-      if (control.done) return
-      if (target === 'next') {
-        if (control.result) control.next()
-      } else if (target === 'restart') {
-        control.onRestart()
-      } else if (target === 'exit') {
-        control.onExit()
-      } else if (target === 'read_again') {
-        if (!control.result) control.readQuestion()
-      }
-    })
-  }, [])
-
-  // Answers spoken through the big bottom voice button arrive here as transcripts;
-  // the voice bar offers them only while this runner is awaiting an answer.
-  useEffect(() => {
-    return subscribeQuizAnswers((text, event) => {
-      const control = controlRef.current
-      if (control.done || control.result || control.busy || !control.question) return
-      event.preventDefault()
-      void control.choose({ text })
-    })
-  }, [])
 
   // The end: announce the score and read it aloud.
   const doneRef = useRef<HTMLHeadingElement>(null)

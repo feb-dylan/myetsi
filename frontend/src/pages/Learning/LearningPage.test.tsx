@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
 import { STORAGE_KEY } from '../../services/conversationStore'
-import { dispatchAppCommand, type VoicePromptDetail } from '../../services/voiceCommands'
-import { installFakeServer, ME_GUEST } from '../../test/fakeServer'
 import { FakeWebSocket, READY } from '../../test/fakeWebSocket'
 import { installMediaMocks, uninstallMediaMocks } from '../../test/mediaMocks'
 import { SPEAK_STORAGE_KEY, SUBJECT_STORAGE_KEY } from './LearningPage'
@@ -249,8 +247,6 @@ describe('Learning page: typed questions', () => {
     expect(screen.queryByTestId('conversation')).not.toBeInTheDocument()
     expect(button).toHaveFocus()
     expect(tutorStatus()).toHaveTextContent('စကားဝိုင်း အသစ် စတင်ပါပြီ')
-    // The assistant then introduces the new conversation and asks what to study.
-    await waitFor(() => expect(polite()).toHaveTextContent('ဉာဏ်ရည်တု လက်ထောက်'))
     expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
@@ -498,42 +494,3 @@ describe('Learning page: language and mode switches', () => {
   })
 })
 
-describe('Learning page: voice conversation setup (စကားဝိုင်း)', () => {
-  it('introduces itself, asks only for the missing choice, then accepts questions', async () => {
-    const prompts: VoicePromptDetail[] = []
-    const onPrompt = (event: Event) => {
-      const detail = (event as CustomEvent<VoicePromptDetail>).detail
-      if (detail) prompts.push(detail)
-    }
-    window.addEventListener('myetsi:voice-prompt', onPrompt)
-    try {
-      installFakeServer({ 'GET /api/students/me': ME_GUEST })
-      const { ws } = connect()
-      // The assistant introduces itself when the new conversation opens — speaking
-      // only; the microphone stays off until the student taps it.
-      await waitFor(() => expect(prompts.some((p) => p.spoken?.includes('ဟေး'))).toBe(true))
-      expect(prompts[0].listenAfter).toBe(false)
-
-      // Subject only: the assistant asks for the language, nothing is applied yet.
-      act(() => dispatchAppCommand({ action: 'question', target: 'I want to learn Physics' }))
-      await waitFor(() => expect(prompts.some((p) => p.message.includes('အင်္ဂလိပ်'))).toBe(true))
-      expect(screen.getByLabelText(L.subject)).toHaveValue('myanmar')
-
-      // Language given: subject + language are applied and the session is ready.
-      act(() => dispatchAppCommand({ action: 'question', target: 'English please' }))
-      await waitFor(() => expect(screen.getByLabelText(L.subject)).toHaveValue('physics'))
-      expect(screen.getByRole('radio', { name: 'English' })).toBeChecked()
-      await waitFor(() => expect(prompts.some((p) => p.message.includes('ရူပဗေဒ'))).toBe(true))
-
-      // Now spoken text goes to the tutor as a question.
-      act(() => dispatchAppCommand({ action: 'question', target: 'What is gravity?' }))
-      await waitFor(() =>
-        expect(ws.messages()).toContainEqual(
-          expect.objectContaining({ type: 'ask_text', question: 'What is gravity?' }),
-        ),
-      )
-    } finally {
-      window.removeEventListener('myetsi:voice-prompt', onPrompt)
-    }
-  })
-})

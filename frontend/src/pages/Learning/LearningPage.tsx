@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -6,7 +6,7 @@ import { announce, type Politeness } from '../../accessibility/announcements'
 import { playEarcon } from '../../accessibility/earcons'
 import { useKeyboardShortcuts } from '../../accessibility/keyboard'
 import { usePageTitle } from '../../accessibility/usePageTitle'
-import { displayName, useAuth } from '../../auth/authContext'
+import { useAuth } from '../../auth/authContext'
 import { secondaryButton } from '../../components/AudioPlayer/AudioPlayer'
 import { linkClass } from '../../components/Form/styles'
 import { PageHeading } from '../../components/PageHeading/PageHeading'
@@ -42,16 +42,6 @@ import {
   SUBJECT_STORAGE_KEY,
   writeStorage,
 } from '../../services/preferences'
-import {
-  ASSISTANT_PHRASES,
-  assistantLanguageName,
-  assistantSubjectName,
-} from '../../services/assistantSpeech'
-import {
-  dispatchVoicePrompt,
-  parseSessionChoice,
-  subscribeAppCommands,
-} from '../../services/voiceCommands'
 
 const GRADE: Grade = 12
 export { SPEAK_STORAGE_KEY, SUBJECT_STORAGE_KEY }
@@ -91,15 +81,6 @@ interface StatusMessage {
   key: string
   params?: Record<string, string | number>
   politeness?: Politeness
-}
-
-/** Voice conversation (စကားဝိုင်း) setup: collect subject/general-knowledge and language
- *  from one long spoken sentence, asking only for what is still missing. */
-interface SessionSetupState {
-  stage: 'needsSetup' | 'collecting' | 'active'
-  subject?: SubjectId
-  free: boolean
-  language?: AnswerLanguage
 }
 
 function loadSubject(): SubjectId {
@@ -234,17 +215,6 @@ export function LearningPage() {
     },
   })
 
-  const setupRef = useRef<SessionSetupState>({
-    stage: session.messages.length > 0 ? 'active' : 'needsSetup',
-    free: false,
-  })
-  const introSpokenRef = useRef(false)
-  const spokenTextRef = useRef<(text: string) => void>(() => {})
-  const initialAnswer = [...session.messages].reverse().find((m) => m.role === 'assistant')
-  const promptedAnswerRef = useRef<string | null>(
-    initialAnswer ? `${session.messages.length}:${initialAnswer.content}` : null,
-  )
-
   const ask = useCallback(
     (question: string) => {
       audio.unlock() // inside the click/key handler: lets mobile browsers play the answer
@@ -298,77 +268,6 @@ export function LearningPage() {
     announce(t(`tutor.modeChanged.${next}`))
   }
 
-  /** Spoken text from the voice assistant: fills the setup slots first, then asks the tutor. */
-  function handleSpokenText(text: string) {
-    const setup = setupRef.current
-    if (setup.stage === 'active') {
-      void ask(text)
-      return
-    }
-    const choice = parseSessionChoice(text)
-    if (choice.subject && !setup.subject && !setup.free) setup.subject = choice.subject
-    if (choice.free) setup.free = true
-    if (choice.language && !setup.language) setup.language = choice.language
-    setup.stage = 'collecting'
-    const missingSubject = !setup.subject && !setup.free
-    const subjectName = setup.free
-      ? t('learnSession.generalKnowledge')
-      : setup.subject
-        ? t(`tutor.subjects.${setup.subject}`)
-        : ''
-    // Spoken copy follows the study language being collected (or the saved choice);
-    // the screen text above stays in the website UI language.
-    const spokenLang = setup.language ?? loadAnswerLanguage()
-    const phrases = ASSISTANT_PHRASES[spokenLang]
-    const spokenSubjectName = assistantSubjectName(
-      spokenLang,
-      setup.free ? 'free' : (setup.subject ?? null),
-    )
-    if (missingSubject && !setup.language) {
-      dispatchVoicePrompt({
-        message: t('learnSession.askBoth'),
-        spoken: phrases.askBoth,
-        listenAfter: false,
-      })
-    } else if (missingSubject) {
-      dispatchVoicePrompt({
-        message: t('learnSession.askSubject'),
-        spoken: phrases.askSubject,
-        listenAfter: false,
-      })
-    } else if (!setup.language) {
-      dispatchVoicePrompt({
-        message: t('learnSession.askLanguage', { subject: subjectName }),
-        spoken: phrases.askLanguage(spokenSubjectName),
-        listenAfter: false,
-      })
-    } else {
-      setup.stage = 'active'
-      if (setup.free) {
-        changeMode('free')
-      } else {
-        if (setup.subject) changeSubject(setup.subject)
-        changeMode('book')
-      }
-      changeLanguage(setup.language)
-      dispatchVoicePrompt({
-        message: t('learnSession.ready', {
-          subject: subjectName,
-          language: t(setup.language === 'en' ? 'learnSession.langEn' : 'learnSession.langMy'),
-        }),
-        spoken: phrases.ready(
-          spokenSubjectName,
-          assistantLanguageName(spokenLang, setup.language ?? spokenLang),
-        ),
-        listenAfter: false,
-      })
-    }
-  }
-
-  useEffect(() => {
-    spokenTextRef.current = handleSpokenText
-  })
-
   function changeSpeak(next: boolean) {
     setSpeak(next)
     rememberSpeak(next)
@@ -394,97 +293,8 @@ export function LearningPage() {
     clearStillThinking()
     audio.reset()
     session.reset()
-    // A new စကားဝိုင်း starts by introducing the assistant and asking what to study.
-    setupRef.current = { stage: 'collecting', free: false }
-    promptedAnswerRef.current = null
     say({ key: 'tutor.status.newConversation' })
-    const name =
-      auth.status === 'signedIn' && auth.student
-        ? displayName(auth.student)
-        : t('voiceCommands.guestName')
-    const lang = loadAnswerLanguage()
-    const spokenName =
-      auth.status === 'signedIn' && auth.student
-        ? displayName(auth.student)
-        : ASSISTANT_PHRASES[lang].guestName
-    dispatchVoicePrompt({
-      message: t('learnSession.intro', { name }),
-      spoken: ASSISTANT_PHRASES[lang].intro(spokenName),
-      listenAfter: false,
-    })
-  }, [audio, auth, say, session, t])
-
-  useEffect(() => {
-    return subscribeAppCommands(({ action, target }) => {
-      if (action === 'subject') setSubject(target as SubjectId)
-      else if (action === 'question') spokenTextRef.current(target)
-      else if (action === 'mode') setMode(target as StudyMode)
-      else if (action === 'language') {
-        setLanguage(target as AnswerLanguage)
-        audio.stop()
-      } else if (action === 'playback') {
-        if (target === 'pause') toggleAudio()
-        else if (target === 'resume') {
-          if (audio.state === 'paused') toggleAudio()
-        } else if (target === 'replay') audio.repeat()
-        else if (target === 'stop') {
-          if (!stopAudio() && session.cancel()) {
-            clearStillThinking()
-            say({ key: 'tutor.status.cancelled' })
-          }
-        } else if (target === 'new_conversation') {
-          newConversation()
-        } else if (target === 'photo_page') {
-          document.getElementById('page-image-input')?.focus()
-          dispatchVoicePrompt({
-            message: t('learnSession.photoGuide'),
-            spoken: ASSISTANT_PHRASES[loadAnswerLanguage()].photoGuide,
-            listenAfter: false,
-          })
-        }
-      }
-    })
-  }, [audio, newConversation, say, session, stopAudio, t, toggleAudio])
-
-  // Opening a new စကားဝိုင်း: introduce the assistant and ask what to study.
-  useEffect(() => {
-    if (setupRef.current.stage !== 'needsSetup' || introSpokenRef.current) return
-    if (auth.status === 'loading') return
-    introSpokenRef.current = true
-    setupRef.current.stage = 'collecting'
-    const name =
-      auth.status === 'signedIn' && auth.student
-        ? displayName(auth.student)
-        : t('voiceCommands.guestName')
-    const lang = loadAnswerLanguage()
-    const spokenName =
-      auth.status === 'signedIn' && auth.student
-        ? displayName(auth.student)
-        : ASSISTANT_PHRASES[lang].guestName
-    dispatchVoicePrompt({
-      message: t('learnSession.intro', { name }),
-      spoken: ASSISTANT_PHRASES[lang].intro(spokenName),
-      listenAfter: false,
-    })
-  }, [auth.status, auth.student, t])
-
-  // After each answer, offer the next-step menu by voice (new question / Braille /
-  // photo / new စကားဝိုင်း / another page) and keep listening when the wake word is on.
-  useEffect(() => {
-    if (setupRef.current.stage !== 'active') return
-    const last = [...session.messages].reverse().find((m) => m.role === 'assistant')
-    if (!last) return
-    const key = `${session.messages.length}:${last.content}`
-    if (promptedAnswerRef.current === key) return
-    const audioDone = !speak || audio.state === 'ended' || audio.state === 'stopped'
-    if (!audioDone) return
-    promptedAnswerRef.current = key
-    dispatchVoicePrompt({
-      message: t('learnSession.postAnswer'),
-      spoken: ASSISTANT_PHRASES[language].postAnswer,
-      listenAfter: false,
-    })
-  }, [audio.state, language, session.messages, speak, t])
+  }, [audio, say, session])
 
   useKeyboardShortcuts([
     {

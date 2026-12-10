@@ -19,7 +19,6 @@ from app.api import (
     session,
     speech,
     students,
-    voice,
 )
 from app.api.errors import validation_error_handler
 from app.core.config import Settings, get_settings
@@ -253,7 +252,6 @@ def create_app() -> FastAPI:
     app.include_router(library.router)
     app.include_router(progress.router)
     app.include_router(braille.router)
-    app.include_router(voice.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

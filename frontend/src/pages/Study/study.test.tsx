@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +8,6 @@ import type { Book } from '../../services/library'
 import { SPEAK_STORAGE_KEY } from '../../services/preferences'
 import { expectNoAxeViolations } from '../../test/axe'
 import { error, installFakeServer, ME_GUEST, ME_SIGNED_IN, STUDENT } from '../../test/fakeServer'
-import { dispatchQuizAnswer } from '../../services/voiceCommands'
 import { installMediaMocks } from '../../test/mediaMocks'
 
 vi.mock('../../accessibility/earcons', () => ({ playEarcon: vi.fn(() => Promise.resolve()) }))
@@ -112,7 +111,7 @@ describe('Study page', () => {
     expect(screen.getByText(/စာမျက်နှာ 22–24/)).toBeInTheDocument()
   })
 
-  it('answers by voice through the big button transcript (answer words, no quiz recorder)', async () => {
+  it('answers with the answer buttons or the letter keys A–D (no quiz recorder)', async () => {
     const user = userEvent.setup()
     const server = studyServer({
       'POST /api/library/quiz/q1/answer': {
@@ -132,15 +131,11 @@ describe('Study page', () => {
     renderAt('/study')
     await user.click(await screen.findByRole('button', { name: 'စာမေးပွဲ ဖြေရန်' }))
     await screen.findByRole('heading', { name: 'မေးခွန်း 1 / 1' })
-    // The quiz has no recorder of its own; the big bottom button feeds answers here.
+    // Answers stay on the keyboard: no recorder of the quiz's own.
     expect(screen.queryByRole('button', { name: 'အသံဖမ်းရန်' })).not.toBeInTheDocument()
-    act(() => {
-      dispatchQuizAnswer('Thymine')
-    })
+    await user.keyboard('b')
     expect(await screen.findByTestId('quiz-feedback')).toBeInTheDocument()
-    expect(server.callsTo('POST /api/library/quiz/q1/answer')[0].body).toEqual({
-      text: 'Thymine',
-    })
+    expect(server.callsTo('POST /api/library/quiz/q1/answer')[0].body).toEqual({ index: 1 })
   })
 
   it('reads the summary aloud in the English voice when spoken reading is on', async () => {

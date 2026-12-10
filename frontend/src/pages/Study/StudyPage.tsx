@@ -41,7 +41,6 @@ import {
   updateQuizAttempt,
   type BookProgress,
 } from '../../services/progress'
-import { subscribeAppCommands } from '../../services/voiceCommands'
 import { QuizRunner } from './QuizRunner'
 import { SPOKEN } from './spoken'
 
@@ -479,28 +478,6 @@ export function StudyPage() {
       cancelled = true
     }
   }, [signedIn])
-
-  useEffect(() => {
-    return subscribeAppCommands(({ action, target }) => {
-      if (action === 'study_action') {
-        if (target === 'summarize') void actionsRef.current.startSummary()
-        else if (target === 'quiz') void actionsRef.current.startQuiz()
-      } else if (action === 'playback') {
-        if (target === 'pause') actionsRef.current.audio.toggle()
-        else if (target === 'resume') {
-          if (actionsRef.current.audio.state === 'paused') actionsRef.current.audio.toggle()
-        } else if (target === 'replay') actionsRef.current.audio.repeat()
-        else if (target === 'stop') actionsRef.current.stopVoice()
-        else if (target === 'braille') {
-          // No Braille button in the summary/quiz views: back to the book list, then export.
-          actionsRef.current.backToChoice()
-          window.setTimeout(() => {
-            document.querySelector<HTMLButtonElement>('[data-braille-brf-button]')?.click()
-          }, 80)
-        }
-      }
-    })
-  }, [])
 
   useKeyboardShortcuts([
     { code: 'KeyP', modifiers: 'alt+shift', handler: () => audio.toggle() },
