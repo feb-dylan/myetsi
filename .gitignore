@@ -62,6 +62,8 @@ tmp/
 /backend/data/
 # Database backups (password hashes, learning history): never commit them.
 /backend/backups/
+# Teammate handover bundle (sanitized db + textbook files): share by hand, never commit.
+/handoff/
 /backend/content/*
 !/backend/content/README.md
 !/backend/content/sample/
