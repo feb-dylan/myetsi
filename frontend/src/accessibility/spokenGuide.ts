@@ -113,23 +113,54 @@ function isUnavailable(element: Element): boolean {
   )
 }
 
-function shortcutSuffix(element: Element, t: TFunction): string {
+/**
+ * Key names as a Burmese student is taught them (user decision, 2026-12-12):
+ * Alt+Shift+R is spoken "အောတား ပလပ် ရှစ် ပလပ် အာ". The aria-keyshortcuts attribute
+ * itself keeps the standard Latin tokens for screen readers.
+ */
+const BURMESE_KEY_NAMES: Record<string, string> = {
+  Alt: 'အောတား',
+  Shift: 'ရှစ်',
+  Control: 'ကွန်ထရိုလ်',
+  Meta: 'မက်တာ',
+  R: 'အာ',
+  P: 'ပီ',
+  A: 'အေ',
+  L: 'အယ်လ်',
+  I: 'အိုင်',
+  S: 'အက်စ်',
+}
+
+function burmeseShortcut(keys: string): string {
+  return keys
+    .split('+')
+    .map((key) => BURMESE_KEY_NAMES[key] ?? key)
+    .join(' ပလပ် ')
+}
+
+function shortcutSuffix(element: Element, t: TFunction, language: 'my' | 'en'): string {
   const keys = element.getAttribute('aria-keyshortcuts')
-  return keys ? ` ${t('guide.shortcut', { keys })}` : ''
+  if (!keys) return ''
+  const spoken = language === 'my' ? burmeseShortcut(keys) : keys
+  return ` ${t('guide.shortcut', { keys: spoken })}`
 }
 
 /**
  * What to say when this control receives focus, or null when it needs no description
  * (page headings are covered by the page introduction; plain text is read by the reader).
  */
-export function describeFocus(element: Element, t: TFunction): string | null {
+export function describeFocus(
+  element: Element,
+  t: TFunction,
+  language: 'my' | 'en' = 'en',
+): string | null {
   if (!(element instanceof HTMLElement)) return null
   if (element.closest('[aria-hidden="true"]')) return null
   // Programmatic focus targets: the page heading gets the page introduction instead.
   if (element.matches('[data-page-heading]') || /^H[1-6]$/.test(element.tagName)) return null
   const name = elementName(element)
   if (!name) return null
-  const shortcut = shortcutSuffix(element, t)
+  const shortcut = shortcutSuffix(element, t, language)
 
   if (element instanceof HTMLAnchorElement) {
     const current =

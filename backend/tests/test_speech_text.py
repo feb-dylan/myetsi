@@ -37,6 +37,15 @@ def test_long_english_words_are_transliterated_not_dropped():
     # The Enter key is taught in Burmese as အန်းတား (user decision, 2026-12-10).
     assert prepare_for_speech("Enter") == "အန်းတား"
     assert prepare_for_speech("Enter ကို နှိပ်ပါ") == "အန်းတား ကို နှိပ်ပါ"
+    # The Tab key likewise (user decision, 2026-12-12) — not spelled out letter by letter.
+    assert prepare_for_speech("Tab") == "တက်ဘ်"
+    assert prepare_for_speech("Tab ကို နှိပ်ပါ") == "တက်ဘ် ကို နှိပ်ပါ"
+    # The Space bar likewise (user decision, 2026-12-12).
+    assert prepare_for_speech("Space") == "စပေ့ဘား"
+    assert prepare_for_speech("Space ကို နှိပ်ပါ") == "စပေ့ဘား ကို နှိပ်ပါ"
+    # Shortcut keys are taught in Burmese (user decision, 2026-12-12).
+    assert prepare_for_speech("Alt") == "အောတား"
+    assert prepare_for_speech("Shift") == "ရှစ်"
     # Unknown words still come out as Burmese script, never dropped to silence.
     spoken = prepare_for_speech("tiger")
     assert spoken and all(ord(c) > 127 for c in spoken.replace(" ", ""))

@@ -68,7 +68,9 @@ describe('ImageQuestion (Computer Vision / OCR)', () => {
     await waitFor(() => expect(onAsk).toHaveBeenCalledTimes(1))
     expect(onAsk.mock.calls[0][0]).toContain('ဆဲလ်သည် သက်ရှိတို့၏ အခြေခံယူနစ်')
     expect(server.callsTo('POST /api/ocr/extract')).toHaveLength(1)
-    expect(screen.getByText(t('imageOcr.extractedTitle'))).toBeInTheDocument()
+    // The extracted text itself is not displayed; only the tutor's response is shown.
+    expect(screen.queryByText('ဓာတ်ပုံမှ ဖတ်ရသော စာသား')).not.toBeInTheDocument()
+    expect(screen.queryByText('ဆဲလ်သည် သက်ရှိတို့၏ အခြေခံယူနစ် ဖြစ်သည်။')).not.toBeInTheDocument()
   })
 
   it('copies extracted text into the question box when requested', async () => {

@@ -92,7 +92,7 @@ describe('Spoken guidance bar', () => {
     expect(toggle).toBeChecked()
     expect(window.localStorage.getItem(GUIDE_STORAGE_KEY)).toBe('true')
     expect(
-      await screen.findByText('အသံလမ်းညွှန် ဖွင့်ထားပါပြီ။ ခလုတ်များအကြား ရွှေ့ရန် Tab ကို နှိပ်ပါ။'),
+      await screen.findByText('အသံလမ်းညွှန် ဖွင့်ထားပါပြီ။ ခလုတ်များအကြား ရွှေ့ရန် တက်ဘ် ကို နှိပ်ပါ။'),
     ).toBeInTheDocument()
   })
 

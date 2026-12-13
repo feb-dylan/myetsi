@@ -31,15 +31,15 @@ const KNOWN_OCR_ERRORS = new Set([
 
 /**
  * Ask the tutor from a photo of a textbook page (Computer Vision / OCR).
- * Extracted text can either be sent directly for an explanation or placed into the
- * typed question box so the student can edit or ask a follow-up question about it.
+ * The extracted text itself is not displayed (user decision, 2026-12-12): it is either
+ * sent directly for an explanation — only the tutor's response is shown — or placed
+ * into the typed question box so the student can edit or ask a follow-up about it.
  */
 export function ImageQuestion({ language, onAsk, onExtracted }: Props) {
   const { t } = useTranslation()
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [extracted, setExtracted] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
 
@@ -57,7 +57,6 @@ export function ImageQuestion({ language, onAsk, onExtracted }: Props) {
     announce(t('imageOcr.reading'))
     try {
       const result = await extractImageText(file, { language })
-      setExtracted(result.text)
       if (action === 'copy') {
         onExtracted(result.text.slice(0, MAX_QUESTION_CHARS))
         announce(t('imageOcr.copied', { text: result.text.slice(0, 120) }))
@@ -131,14 +130,6 @@ export function ImageQuestion({ language, onAsk, onExtracted }: Props) {
           {t('imageOcr.copyButton')}
         </button>
       </div>
-      {extracted && (
-        <div className="rounded-lg border border-gray-400 bg-gray-50 p-3">
-          <p className="text-base font-bold">{t('imageOcr.extractedTitle')}</p>
-          <p lang={language} className="mt-1 whitespace-pre-wrap text-base">
-            {extracted}
-          </p>
-        </div>
-      )}
     </div>
   )
 }

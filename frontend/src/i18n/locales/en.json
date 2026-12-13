@@ -449,7 +449,7 @@
     "file": "File",
     "fileHint": "A PDF (including scanned pages), .txt, .md or page image (PNG, JPEG, WebP up to 20 MB). Burmese text must be Unicode.",
     "bookTitle": "Book title",
-    "bookTitleHint": "This name is read out when the tutor cites the book.",
+    "bookTitleHint": "This name is read out when the tutor cites the book. Use a Burmese name, e.g. ဇီဝဗေဒ ဒွါဒသမတန်း (MyETSI သင်ခန်းစာ).",
     "upload": "Add book",
     "uploading": "Adding the book…",
     "uploaded": "{{title}} was added. Summaries and questions are being prepared.",
@@ -496,7 +496,6 @@
     "asking": "Text read. Asking the tutor…",
     "copied": "Text copied to the question box: {{text}}",
     "explainPrefix": "Please explain this textbook page clearly:",
-    "extractedTitle": "Text read from image",
     "errors": {
       "noFile": "Choose or take a photo first.",
       "ocr_unavailable": "Image text reading is not available right now.",

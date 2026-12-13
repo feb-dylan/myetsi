@@ -55,6 +55,13 @@ describe('spoken guidance text', () => {
     expect(describeFocus(link, t)).toBe(
       'Home. This is the current page. Shortcut Alt+Shift+I.',
     )
+    // In Burmese UI the same shortcut is spoken as it is taught:
+    // Alt+Shift+R = အောတား ပလပ် ရှစ် ပလပ် အာ (user decision, 2026-12-12).
+    const record = render('<button aria-keyshortcuts="Alt+Shift+R">အသံဖမ်းရန်</button>')
+      .firstElementChild as Element
+    const spoken = describeFocus(record, i18n.getFixedT('my'), 'my')
+    expect(spoken).toContain('အောတား ပလပ် ရှစ် ပလပ် အာ')
+    expect(spoken).not.toContain('Alt+Shift+R')
   })
 
   it('stays quiet for page headings and hidden text', () => {

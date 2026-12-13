@@ -182,6 +182,14 @@ ENGLISH_LOANWORDS = {
     # The Enter key's Burmese name, as students are taught it (user decision, 2026-12-10).
     # The Burmese UI strings use it too, instead of the Latin word "Enter".
     "enter": "အန်းတား",
+    # The Tab key likewise (user decision, 2026-12-12).
+    "tab": "တက်ဘ်",
+    # The Space bar likewise (user decision, 2026-12-12).
+    "space": "စပေ့ဘား",
+    # Shortcut keys, as spoken (user decision, 2026-12-12): Alt+Shift+R is taught as
+    # "အောတား ပလပ် ရှစ် ပလပ် အာ" in the Burmese UI and guidance.
+    "alt": "အောတား",
+    "shift": "ရှစ်",
 }
 
 _CONSONANTS = {
@@ -346,6 +354,10 @@ def _has_myanmar(text: str) -> bool:
 
 def _spell_latin(match: re.Match[str]) -> str:
     token = match.group(0)
+    # Known loanwords win even when short (Tab → တက်ဘ်, not spelled T-A-B).
+    loanword = ENGLISH_LOANWORDS.get(token.lower())
+    if loanword:
+        return f" {loanword} "
     # Short tokens and acronyms are spelled out (x, pH, DNA, RNA). Longer English words
     # are transliterated into Burmese script so they are said (approximately) instead
     # of silently dropped.

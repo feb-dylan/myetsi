@@ -11,8 +11,11 @@ import {
 } from '../accessibility/spokenGuide'
 import { speakGuide, stopGuideVoice, type GuideLanguage } from '../services/guideVoice'
 
-/** Wait this long before describing a control, so fast Tab presses do not queue phrases. */
-const FOCUS_DELAY_MS = 250
+/** Wait this long before describing a control, so fast Tab presses do not queue phrases.
+ * 600 ms (raised from 250 ms, 2026-12-13): quick tab-throughs and back-and-forth
+ * Shift+Tab visits shorter than this stay silent instead of clipping fast voice blips;
+ * a settled stop still speaks promptly, and uncached Burmese synthesis takes seconds anyway. */
+const FOCUS_DELAY_MS = 600
 /** After a choice changes, the focus announcement would repeat it: stay quiet this long. */
 const AFTER_CHANGE_MS = 600
 /** Let the router move focus to the new page heading first. */
@@ -56,7 +59,7 @@ export function useSpokenGuide(): void {
       window.clearTimeout(focusTimer)
       focusTimer = window.setTimeout(() => {
         if (performance.now() - changedAt < AFTER_CHANGE_MS) return
-        speak(describeFocus(element, latest.current.t))
+        speak(describeFocus(element, latest.current.t, latest.current.language))
       }, FOCUS_DELAY_MS)
     }
 

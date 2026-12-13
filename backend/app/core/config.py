@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # Flow-matching steps: 8 = fast (about real time on a laptop CPU), 12 = model default.
     tts_steps: int = 8
     tts_cfg: float = 3.0
-    tts_length_scale: float = 1.0  # > 1 speaks slower
+    tts_length_scale: float = 1.15  # >1 slower (1.15 default, 2026-12-13)
     tts_num_threads: int | None = None
     tts_output_sample_rate: int = 22_050
     tts_max_chars: int = 600
@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     # Text-to-speech: Piper (ONNX). "none" = English answers are text only.
     tts_en_engine: Literal["piper", "none"] = "piper"
     tts_en_model_dir: Path = Path("models/piper-en_US-ljspeech-medium")
-    tts_en_length_scale: float = 1.0  # > 1 speaks slower
+    tts_en_length_scale: float = 1.15  # > 1 speaks slower (1.15 default, 2026-12-13)
 
     # --- Database ---
     # Relative SQLite paths are resolved against backend/. Deployment: Supabase PostgreSQL URL.
