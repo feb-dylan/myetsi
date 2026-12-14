@@ -216,7 +216,7 @@
     "languageLabel": "Question and answer language",
     "languageHint": "Ask in Burmese or English and hear the answer in the same language. You can change it at any time.",
     "languages": {
-      "my": "မြန်မာ",
+      "my": "Myanmar",
       "en": "English"
     },
     "modeLabel": "Where answers come from",
@@ -321,7 +321,7 @@
     "noDefaultSubject": "No usual subject",
     "language": "Language of this website",
     "languages": {
-      "my": "မြန်မာ (Burmese)",
+      "my": "Myanmar (Burmese)",
       "en": "English"
     },
     "accessibilityTitle": "Listening and sounds",

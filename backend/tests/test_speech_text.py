@@ -46,6 +46,7 @@ def test_long_english_words_are_transliterated_not_dropped():
     # Shortcut keys are taught in Burmese (user decision, 2026-12-12).
     assert prepare_for_speech("Alt") == "အောတား"
     assert prepare_for_speech("Shift") == "ရှစ်"
+    assert prepare_for_speech("Escape") == "အက်စ်ကိပ်"
     # Unknown words still come out as Burmese script, never dropped to silence.
     spoken = prepare_for_speech("tiger")
     assert spoken and all(ord(c) > 127 for c in spoken.replace(" ", ""))

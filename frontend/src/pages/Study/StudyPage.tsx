@@ -41,6 +41,8 @@ import {
   updateQuizAttempt,
   type BookProgress,
 } from '../../services/progress'
+import { bookDisplayTitle, bookTitleLang } from './bookDisplay'
+import { chapterDisplayName } from './chapterDisplay'
 import { QuizRunner } from './QuizRunner'
 import { SPOKEN } from './spoken'
 
@@ -76,7 +78,8 @@ function pickDefaultBook(books: Book[]): Book | undefined {
  * screen reader gets short notices only, so the two never talk over each other.
  */
 export function StudyPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const uiLang: 'my' | 'en' = i18n.language === 'en' ? 'en' : 'my'
   usePageTitle(t('pages.study.title'))
   const auth = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -533,19 +536,19 @@ export function StudyPage() {
                 {latestProgress.active_attempt_id &&
                 (signedIn || loadGuestActiveQuiz(latestProgress.book_id))
                   ? t('study.resumeQuizDesc', {
-                      title: latestProgress.book_title,
+                      title: bookDisplayTitle(latestProgress.book_title, uiLang),
                       n: (latestProgress.active_attempt_index ?? 0) + 1,
                       total: latestProgress.active_attempt_total ?? 0,
                       score: latestProgress.active_attempt_score ?? 0,
                     })
                   : latestProgress.last_activity === 'summary'
                     ? t('study.resumeSummaryDesc', {
-                        title: latestProgress.book_title,
+                        title: bookDisplayTitle(latestProgress.book_title, uiLang),
                         n: latestProgress.summary_part_index + 1,
                         total: Math.max(1, latestProgress.summary_total_parts),
                       })
                     : t('study.resumeDoneQuizDesc', {
-                        title: latestProgress.book_title,
+                        title: bookDisplayTitle(latestProgress.book_title, uiLang),
                         last: latestProgress.quiz_last_score ?? 0,
                         total: latestProgress.quiz_total ?? 0,
                         best: latestProgress.quiz_best_score ?? latestProgress.quiz_last_score ?? 0,
@@ -597,9 +600,9 @@ export function StudyPage() {
                         <label
                           htmlFor={`book-${b.id}`}
                           className="text-lg font-bold"
-                          lang={b.language}
+                          lang={bookTitleLang(b.title, uiLang)}
                         >
-                          {b.title}
+                          {bookDisplayTitle(b.title, uiLang)}
                         </label>
                         <p id={`book-${b.id}-info`} className="text-base">
                           {t(`tutor.languages.${b.language}`)}
@@ -654,11 +657,20 @@ export function StudyPage() {
                 className={inputClass}
               >
                 <option value={WHOLE_BOOK}>{t('study.wholeBook')}</option>
-                {book.chapters.map((c) => (
-                  <option key={c.name ?? ''} value={c.name ?? ''} lang={book.language}>
-                    {c.name ?? t('study.noChapterName')}
-                  </option>
-                ))}
+                {book.chapters.map((c) => {
+                  // Picker shows chapter names in the website language; the stored
+                  // name (value sent to the API) never changes.
+                  const display = chapterDisplayName(c.name, uiLang)
+                  return (
+                    <option
+                      key={c.name ?? ''}
+                      value={c.name ?? ''}
+                      lang={display ? uiLang : book.language}
+                    >
+                      {display ?? c.name ?? t('study.noChapterName')}
+                    </option>
+                  )
+                })}
               </select>
 
               <div className="mt-4 flex items-start gap-3">

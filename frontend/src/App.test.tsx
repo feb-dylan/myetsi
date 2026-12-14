@@ -21,7 +21,7 @@ describe('App skeleton', () => {
   it('renders the home page in Burmese by default', () => {
     renderAt('/')
     expect(screen.getByRole('heading', { level: 1, name: 'MyETSI' })).toBeInTheDocument()
-    expect(screen.getByText('အသံဖြင့် လေ့လာနိုင်သော AI ဆရာ')).toBeInTheDocument()
+    expect(screen.getByText('အသံဖြင့် လေ့လာနိုင်သော ဉာဏ်ရည်တု ဆရာ')).toBeInTheDocument()
   })
 
   it('shows a not-found page with a link home for unknown routes', () => {

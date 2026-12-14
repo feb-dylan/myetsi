@@ -190,6 +190,7 @@ ENGLISH_LOANWORDS = {
     # "အောတား ပလပ် ရှစ် ပလပ် အာ" in the Burmese UI and guidance.
     "alt": "အောတား",
     "shift": "ရှစ်",
+    "escape": "အက်စ်ကိပ်",
 }
 
 _CONSONANTS = {

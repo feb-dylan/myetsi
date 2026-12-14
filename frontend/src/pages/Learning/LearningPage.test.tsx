@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { STORAGE_KEY } from '../../services/conversationStore'
 import { FakeWebSocket, READY } from '../../test/fakeWebSocket'
+import { installFakeServer } from '../../test/fakeServer'
 import { installMediaMocks, uninstallMediaMocks } from '../../test/mediaMocks'
 import { SPEAK_STORAGE_KEY, SUBJECT_STORAGE_KEY } from './LearningPage'
 
@@ -17,7 +18,7 @@ const L = {
   ask: 'မေးရန်',
   newConversation: 'စကားဝိုင်း အသစ် စတင်ရန်',
   conversation: 'စကားဝိုင်း',
-  speak: 'အဖြေကို အသံဖြင့် ဖွင့်ပေးရန် (MyanmarTTS)',
+  speak: 'အဖြေကို အသံဖြင့် ဖွင့်ပေးရန်',
   record: 'အသံဖမ်းရန်',
   stop: 'အသံဖမ်းခြင်း ရပ်ရန်',
 }
@@ -163,7 +164,7 @@ describe('Learning page: typed questions', () => {
     expect(ws.lastMessage()).toEqual({ type: 'ask_text', question: 'H2O ဆိုတာ ဘာလဲ', turn: 1 })
 
     act(() => ws.receive({ type: 'status', turn: 1, stage: 'thinking' }))
-    expect(tutorStatus()).toHaveTextContent('AI ဆရာ စဉ်းစားနေပါသည်')
+    expect(tutorStatus()).toHaveTextContent('ဉာဏ်ရည်တု ဆရာ စဉ်းစားနေပါသည်')
     expect(tutorStatus()).toHaveAttribute('aria-busy', 'true')
 
     answer(ws, 1, 'ရေသည် အရည် ဖြစ်ပါတယ်။')
@@ -171,7 +172,7 @@ describe('Learning page: typed questions', () => {
     expect(items[0]).toHaveTextContent('H2O ဆိုတာ ဘာလဲ')
     expect(items[1]).toHaveTextContent('ရေသည် အရည် ဖြစ်ပါတယ်။')
     expect(items[1]).toHaveTextContent('ဖတ်စာအုပ်နှင့် တိုက်စစ်ထားခြင်း မရှိပါ')
-    await waitFor(() => expect(polite()).toHaveTextContent('AI ဆရာ၏ အဖြေ- ရေသည် အရည်'))
+    await waitFor(() => expect(polite()).toHaveTextContent('ဉာဏ်ရည်တု ဆရာ၏ အဖြေ- ရေသည် အရည်'))
     await waitFor(() => expect(questionBox()).toHaveValue(''))
     expect(tutorStatus()).toHaveAttribute('aria-busy', 'false')
   })
@@ -191,12 +192,12 @@ describe('Learning page: typed questions', () => {
   })
 
   it.each([
-    ['llm_rate_limited', { retry_after: 20 }, 'AI ဆရာ အလုပ်များနေပါသည်။ 20 စက္ကန့်'],
+    ['llm_rate_limited', { retry_after: 20 }, 'ဉာဏ်ရည်တု ဆရာ အလုပ်များနေပါသည်။ 20 စက္ကန့်'],
     ['rate_limited', {}, 'မေးခွန်းများ မြန်မြန် မေးနေပါသည်'],
-    ['llm_unavailable', {}, 'AI ဆရာ လောလောဆယ် အသုံးမပြုနိုင်ပါ'],
+    ['llm_unavailable', {}, 'ဉာဏ်ရည်တု ဆရာ လောလောဆယ် အသုံးမပြုနိုင်ပါ'],
     ['llm_timeout', {}, 'ဖြေကြားချိန် ကြာလွန်းပါသည်'],
     ['no_speech', {}, 'စကားသံ မကြားရပါ'],
-    ['something_new', {}, 'AI ဆရာထံမှ အဖြေ မရပါ'],
+    ['something_new', {}, 'ဉာဏ်ရည်တု ဆရာထံမှ အဖြေ မရပါ'],
   ])('announces %s in Burmese and keeps the question', async (code, extra, text) => {
     const user = userEvent.setup()
     const { ws } = connect()
@@ -274,9 +275,9 @@ describe('Learning page: typed questions', () => {
 })
 
 describe('Learning page: English subject', () => {
-  const tipButton = 'အင်္ဂလိပ်စာ အဖြေများကို screen reader ဖြင့် ဖတ်ရန်'
+  const tipButton = 'အင်္ဂလိပ်စာ အဖြေများကို စခရင် ရီဒါ ဖြင့် ဖတ်ရန်'
 
-  it('choosing English with spoken answers on announces the screen reader tip', async () => {
+  it('choosing English with spoken answers on announces the စခရင် ရီဒါ tip', async () => {
     const user = userEvent.setup()
     connect()
     expect(screen.queryByTestId('english-tip')).not.toBeInTheDocument()
@@ -400,7 +401,7 @@ describe('Learning page: voice questions (hands-free)', () => {
     await waitFor(() => expect(polite()).toHaveTextContent('စာသားအဖြစ် ပြောင်းနေပါသည်'))
     act(() => ws.receive({ type: 'transcript', turn: 1, text: 'ဓာတ်ပုံဆိုတာဘာလဲ' }))
     await waitFor(() =>
-      expect(polite()).toHaveTextContent('သင်ပြောခဲ့သည်မှာ- ဓာတ်ပုံဆိုတာဘာလဲ။ AI ဆရာကို မေးနေပါသည်'),
+      expect(polite()).toHaveTextContent('သင်ပြောခဲ့သည်မှာ- ဓာတ်ပုံဆိုတာဘာလဲ။ ဉာဏ်ရည်တု ဆရာကို မေးနေပါသည်'),
     )
     answer(ws, 1, 'ဓာတ်ပုံ အဖြေ')
     const items = within(screen.getByTestId('conversation')).getAllByRole('listitem')
@@ -443,7 +444,7 @@ describe('Learning page: textbook answers', () => {
 })
 
 describe('Learning page: language and mode switches', () => {
-  const english = () => screen.getByRole('radio', { name: 'English' })
+  const english = () => screen.getByRole('radio', { name: 'အင်္ဂလိပ်' })
   const burmese = () => screen.getByRole('radio', { name: 'မြန်မာ' })
   const freeMode = () => screen.getByRole('radio', { name: 'အထွေထွေ ဗဟုသုတ (ဘာမဆို မေးနိုင်)' })
 
@@ -455,12 +456,23 @@ describe('Learning page: language and mode switches', () => {
     expect(screen.getByRole('radio', { name: 'မြန်မာစာ ဖတ်စာအုပ်မှ' })).toBeChecked()
   })
 
-  it('switching to English tells the server, announces it and is remembered', async () => {
+  it('switching to English tells the server, confirms in English voice and is remembered', async () => {
     const user = userEvent.setup()
+    installMediaMocks()
+    const tts = installFakeServer({
+      'POST /api/speech/synthesize': { status: 200, body: {} },
+    })
     const { ws } = connect()
     await user.click(english())
     expect(ws.messages()).toContainEqual({ type: 'set_language', language: 'en' })
-    await waitFor(() => expect(polite()).toHaveTextContent('အင်္ဂလိပ်ဘာသာဖြင့် မေးဖြေပါမည်'))
+    // The confirmation is spoken in the NEW language (English voice), not announced
+    // in the Burmese UI language.
+    await waitFor(() =>
+      expect(tts.callsTo('POST /api/speech/synthesize')[0]?.body).toEqual({
+        text: 'Questions and answers are now in English. Speak or type in English.',
+        language: 'en',
+      }),
+    )
     expect(window.localStorage.getItem('myetsi.answerLanguage')).toBe('en')
   })
 

@@ -21,7 +21,7 @@ import { ShortcutHelp } from '../../components/VoiceControls/ShortcutHelp'
 import { VoiceControls } from '../../components/VoiceControls/VoiceControls'
 import { useAnswerAudio } from '../../hooks/useAnswerAudio'
 import { useLearningSession } from '../../hooks/useLearningSession'
-import { stopGuideVoice } from '../../services/guideVoice'
+import { speakGuideNow, stopGuideVoice } from '../../services/guideVoice'
 import { updateProfile } from '../../services/account'
 import {
   VISIBLE_SUBJECT_IDS,
@@ -111,7 +111,7 @@ function errorMessage(code: string, retryAfterSeconds?: number): StatusMessage {
  * automatically) or by typing, hear the answer spoken, and follow the conversation.
  */
 export function LearningPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   usePageTitle(t('pages.learning.title'))
   const auth = useAuth()
 
@@ -264,7 +264,15 @@ export function LearningPage() {
     setLanguage(next)
     writeStorage(LANGUAGE_STORAGE_KEY, next)
     audio.stop() // the old answer is in the other language
-    announce(t(`tutor.languageChanged.${next}`))
+    // Confirm in the language just chosen, spoken by that language's own voice
+    // (user decision, 2026-12-14); live-region announcement only if speech fails.
+    const text = i18n.getFixedT(next)(`tutor.languageChanged.${next}`)
+    void speakGuideNow(text, next).then(
+      (spoken) => {
+        if (!spoken) announce(text)
+      },
+      () => announce(text),
+    )
   }
 
   function changeMode(next: StudyMode) {

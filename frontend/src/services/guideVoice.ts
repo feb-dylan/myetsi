@@ -122,3 +122,14 @@ export function speakGuide(text: string, language: GuideLanguage): void {
   if (!clean) return
   void play(clean, language)
 }
+
+/**
+ * Speak and report success — for confirmations that must be heard in a specific
+ * language's voice (e.g. "you switched to English" spoken by the English voice),
+ * where the caller falls back to a live-region announcement when speech fails.
+ */
+export async function speakGuideNow(text: string, language: GuideLanguage): Promise<boolean> {
+  const clean = text.trim()
+  if (!clean) return false
+  return play(clean, language)
+}
